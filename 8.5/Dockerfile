@@ -25,7 +25,7 @@ RUN \
 # renovate.json5 keeps the pin current. One version serves every series:
 # composer 2.x needs PHP 7.2.5 or newer.
 # renovate: datasource=packagist depName=composer/composer
-ARG COMPOSER_VERSION=2.11.2
+ARG COMPOSER_VERSION=2.11.3
 
 RUN \
   curl -sS --location --output /tmp/composer-setup.php "https://getcomposer.org/installer" \
