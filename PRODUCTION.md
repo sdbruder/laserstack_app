@@ -137,6 +137,7 @@ The checks of `prod/smoke.sh`, on `8.5` and on every series:
 | kill the php-fpm master | runit restarts it, and the app answers `200` again |
 | inventory | `/etc/laserstack/versions.txt` names php, nginx and runit; `packages.txt` present |
 | balancer shape | `X-Forwarded-Proto: https` gives `{"https":"on"}`, and `{"https":""}` without it |
+| environment | `docker run -e SMOKE_ENV=visible` reaches php-fpm: `{"env":"visible"}` |
 | generic vhost | `server_name _`, and a request to the published port reaches the app |
 
 Two notes:
@@ -144,6 +145,9 @@ Two notes:
 - `php-fpm` logs one `NOTICE: [pool www] 'user' directive is ignored when FPM is
   not running as root`. The workers run as `app` either way, and the directive
   matters when someone starts the image as root.
+- php-fpm keeps the container environment (`clear_env = no`), so `docker run -e
+  APP_KEY=…` and `-e DB_*` reach the application. The package default clears
+  it; the smoke test asserts the value arrives.
 - `less` and `nc` are busybox applets, so they exist in any Alpine image. The
   smoke test does not claim otherwise; `vim`, `git`, `sudo`, `node`, `mysql` and
   `psql` are the real absences.

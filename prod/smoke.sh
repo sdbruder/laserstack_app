@@ -44,6 +44,7 @@ header('Content-Type: application/json');
 echo json_encode([
     'php'        => PHP_VERSION,
     'https'      => $_SERVER['HTTPS'] ?? '',
+    'env'        => getenv('SMOKE_ENV'),
     'expose_php' => ini_get('expose_php'),
     'ext'        => get_loaded_extensions(),
 ]);
@@ -57,6 +58,7 @@ echo "smoke: $image (php $series)"
 
 docker run --detach --name "$name" \
   --publish 127.0.0.1::8080 \
+  --env SMOKE_ENV=visible \
   --volume "$app_dir:/var/www/app:ro" \
   "$image" >/dev/null || fail "the container does not start"
 
@@ -79,6 +81,10 @@ ok "nginx reaches php-fpm and answers"
 printf '%s' "$body" | grep -q "\"php\":\"$series\." \
   || fail "php is not $series: $body"
 ok "php $series comes from the directory $series"
+
+printf '%s' "$body" | grep -q '"env":"visible"' \
+  || fail "php-fpm does not see the container environment: $body"
+ok "the container environment reaches php-fpm"
 
 printf '%s' "$body" | grep -q '"expose_php":""' \
   || fail "the response announces the PHP version: $body"
