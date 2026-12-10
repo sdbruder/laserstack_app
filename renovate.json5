@@ -36,28 +36,28 @@
     },
     {
       // README: an image runs on the newest Alpine release that still packages
-      // its PHP series. The directory of an end-of-life series therefore holds
-      // the last Alpine that carries it: 7.4 -> 3.15, 8.0 -> 3.16, and so on.
-      // Renovate can only see "a newer Alpine exists", not "the newer Alpine
-      // still has phpXY", so it must not move these tags.
-      description: "PHP 7.4 - 8.3: the base is the last Alpine that carries the series, never bump it",
+      // its PHP series. The directory of a series that Alpine has dropped
+      // therefore holds the last Alpine that carries it: 7.4 -> 3.15,
+      // 8.0 -> 3.16, 8.1 -> 3.19, 8.2 -> 3.22. Renovate can only see "a newer
+      // Alpine exists", not "the newer Alpine still has phpXY", so it must not
+      // move these tags.
+      description: "PHP 7.4 - 8.2: the base is the last Alpine that carries the series, never bump it",
       matchFileNames: [
         "7.4/Dockerfile",
         "8.0/Dockerfile",
         "8.1/Dockerfile",
         "8.2/Dockerfile",
-        "8.3/Dockerfile",
       ],
       matchDatasources: ["docker"],
       enabled: false,
     },
     {
-      // 8.4 and 8.5 sit on the current stable Alpine. A newer stable release
-      // carries both series, so the bump is correct, but the same Alpine drops
-      // the older series, and only the directory list in README.md records
-      // which one. Approve the bump on the dependency dashboard.
-      description: "PHP 8.4 and 8.5: a newer stable Alpine is a valid bump, but wait for approval",
-      matchFileNames: ["8.4/Dockerfile", "8.5/Dockerfile"],
+      // 8.3, 8.4 and 8.5 sit on the current stable Alpine. A newer stable
+      // release carries all three series, so the bump is correct, but the same
+      // Alpine drops the older series, and only the directory list in README.md
+      // records which one. Approve the bump on the dependency dashboard.
+      description: "PHP 8.3 - 8.5: a newer stable Alpine is a valid bump, but wait for approval",
+      matchFileNames: ["8.3/Dockerfile", "8.4/Dockerfile", "8.5/Dockerfile"],
       matchDatasources: ["docker"],
       dependencyDashboardApproval: true,
     },
