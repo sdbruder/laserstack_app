@@ -10,6 +10,29 @@ introduced, a layer added or removed. Each entry carries the versions the images
 had at the moment of the entry, so the history keeps the numbers without a file
 that goes stale the next morning.
 
+## 2026-12-10
+
+### 8.3, 8.4 and 8.5 move to Alpine 3.25
+
+`FROM alpine:3.25` instead of `3.24`, in those three directories. Alpine
+released 3.25, and it still packages `php83`, `php84` and `php85`, so the rule
+of the table holds: an image runs on the newest Alpine that carries its series.
+Renovate found the release and held the bump for approval, because the same
+Alpine drops the older series and only this table records which one. 8.3 joins
+the approval group with the other two: PHP 8.3 carries security fixes until 31
+December 2027, so its base keeps moving with the stable Alpine instead of
+freezing at 3.24. `8.2` stays on 3.22 — 3.25 carries no `php82`, and that series
+reaches its end of life on 31 December 2026.
+
+The pull request built the directories and passed their smoke test; a local
+build of the merged tree reports the versions below.
+
+| dir | php | composer | phpunit | node | npm | yarn | nginx | git | supervisor | apk |
+| --- | --- | -------- | ------- | ---- | --- | ---- | ----- | --- | ---------- | --- |
+| `8.3` | 8.3.37 | 2.11.4 | 12.5.48 | 26.13.1 | 12.2.3 | 1.22.22 | 1.30.8 | 2.56.1 | 4.3.0 | 150 |
+| `8.4` | 8.4.28 | 2.11.4 | 13.5.2 | 26.13.1 | 12.2.3 | 1.22.22 | 1.30.8 | 2.56.1 | 4.3.0 | 150 |
+| `8.5` | 8.5.13 | 2.11.4 | 13.5.2 | 26.13.1 | 12.2.3 | 1.22.22 | 1.30.8 | 2.56.1 | 4.3.0 | 149 |
+
 ## 2026-11-25
 
 ### The nightly asks one hour earlier
