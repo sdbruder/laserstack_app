@@ -123,6 +123,68 @@ repository secrets:
 | `HUB_PASSWORD` | Docker Hub access token with read and write access |
 
 
+## Production images
+
+`prod/` builds a second image of every series, `laserstack/app-prod:<major.minor>`,
+for serving one application. The dev image of the same directory stays what it
+is: `prod/` builds from the Alpine release and not from the dev image, because
+`apk del` in a later layer leaves the bytes in the lower layers — a dev image
+with the toolchain removed measured 331 MB, the same as the dev image.
+
+| | dev `laserstack/app` | production `laserstack/app-prod` |
+| --- | --- | --- |
+| size, `7.4` / `8.0` / `8.5` | 277 / 249 / 328 MB | 79 / 55 / 94 MB |
+| processes | supervisord, nginx, php-fpm, as root | runit, nginx, php-fpm, as uid 10001 |
+| PHP | the series, plus xdebug | the series, no xdebug, `expose_php=Off` |
+| toolchain | git, node, npm, yarn, sudo, vim, composer, phpunit, the database clients | none of them |
+| vhost | every `*.test` name, root from the request | one root, `/var/www/app/public` |
+| port | 80 | 8080 |
+| body limit | 1 MiB at nginx | 100 MiB, matching php.ini |
+| health check | none | `http://127.0.0.1:8080$HEALTH_PATH` |
+
+The sizes are the `linux/arm64` images of 10 December 2026; every series builds
+and passes `prod/smoke.sh`. The PHP packages are the ones the dev Dockerfile of
+the series installs, minus xdebug, read from that file by `prod/lib.sh`, so the
+two images cannot drift apart.
+
+| File | What it does |
+| ---- | ------------ |
+| `prod/Dockerfile` | the image: nginx, php-fpm, runit, the PHP packages of the series, the unprivileged user, the vhost, the health check |
+| `prod/build.sh` | builds one series, `--push`, `--scan` and `--sign` as in the dev build |
+| `prod/buildx.sh` | builds, smoke-tests and publishes every series; the nightly publish runs it |
+| `prod/smoke.sh` | starts the image with a read-only app mount and checks the user, the extensions, the absent toolchain, the vhost, the restart and the inventory |
+| `prod/lib.sh` | reads the Alpine release and the PHP packages of a series from `<series>/Dockerfile` |
+| `prod/php/` | `zz-prod.ini` and `zz-prod-fpm.conf`: production PHP settings and the pool |
+| `prod/runit/` | one run script per service: `php`, `nginx` |
+
+Build one series, and run it with the application mounted read-only:
+
+```
+./prod/build.sh 8.5
+docker run --init -p 8080:8080 \
+  -v /srv/app:/var/www/app:ro \
+  -v app-storage:/var/www/app/storage \
+  laserstack/app-prod:8.5
+```
+
+The vhost is the default server on 8080 with `server_name _`, so any Host
+reaches the app. Bake one name instead — and, behind a balancer that terminates
+TLS, take the scheme from `X-Forwarded-Proto`:
+
+```
+APP_DOMAIN=app.example.com TRUST_FORWARDED_PROTO=1 TRUSTED_PROXY=10.0.0.0/8 \
+  ./prod/build.sh 8.5
+```
+
+The container user is `app`, uid 10001: the app mount must be readable by it, and
+the directories the app writes (cache, sessions, storage) must belong to it. The
+image holds no application code and no composer: build the vendor directory
+before the image, or mount it.
+
+`prod/buildx.sh` publishes `laserstack/app-prod:<major.minor>`,
+`laserstack/app-prod:<php-version>` and `latest` (from `APP_LATEST`, as the dev
+build). A series that fails is skipped and named at the end, as in `buildx.sh`.
+
 ## Dependency updates
 
 `renovate.json5` configures [Renovate](https://docs.renovatebot.com/), and
@@ -149,14 +211,14 @@ the workflow behaves exactly like the scheduled run.
 | `runs-on: ubuntu-24.04` | Opens a pull request for a newer Ubuntu runner |
 | `renovate-version` of `renovate.yml` | Bumps the pinned Renovate version. The manager reads the input of the action and knows the tag of the image |
 | `ARG COMPOSER_VERSION` of every Dockerfile | Bumps the pinned composer, through the marker comment above the line. The version is a packagist release, and one version serves every series: composer 2.x needs PHP 7.2.5 or newer |
-| `FROM alpine:` of `8.4` and `8.5` | Proposes a newer stable Alpine, and waits for approval on the dependency dashboard |
+| `FROM alpine:` of `8.3`, `8.4` and `8.5` | Proposes a newer stable Alpine, and waits for approval on the dependency dashboard |
 
 Renovate never moves the `FROM alpine:` line of the other directories. The rule
 above, "the newest Alpine release that still packages that series", is not
 visible to Renovate: the Alpine that adds a release drops an older series, so
-`7.4` to `8.3` hold the last Alpine that carries their series.
+`7.4` to `8.2` hold the last Alpine that carries their series.
 
-Four items stay hand-managed, on purpose:
+Three items stay hand-managed, on purpose:
 
 - the apk packages. No Dockerfile writes a version, and the nightly publish
   rebuilds every image with `apk upgrade`, so a pin would hold every image
@@ -167,14 +229,11 @@ Four items stay hand-managed, on purpose:
   resolves the newest phpunit that the series can run — 9.6 for 7.4 and 8.0,
   10.5 for 8.1, 11.5 for 8.2, 12.5 for 8.3, 13.4 for 8.4 and newer. A pin would
   replace that with a matrix of constraints per directory.
-- `prod/digests.lock`. Its digest is the one of the image the nightly publish
-  pushed, and it changes every night, so Renovate would open a pull request
-  every day. `./prod/build.sh --update` stays the checkpoint.
 
 `build-pull-request.yml` builds the images that a pull request changes, and
 pushes nothing: `docker build` and `./smoke.sh` for each changed version
-directory, and `./prod/build.sh` when a file under `prod/` or `examples/`
-changes. It is the check of a Renovate pull request, and it needs the full
+directory, and `./prod/build.sh` plus `./prod/smoke.sh` when a file under
+`prod/` or `examples/`, or the Dockerfile of a series, changes. It is the check of a Renovate pull request, and it needs the full
 clone, because it diffs against the base branch. `buildx.sh` cannot serve: it
 logs in and pushes.
 

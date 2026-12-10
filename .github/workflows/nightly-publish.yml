@@ -45,3 +45,10 @@ jobs:
 
       - name: build and publish every image
         run: ./buildx.sh
+
+      # The production images of the same series, from the same Alpine release
+      # and the same PHP packages. They run after the dev images, so a series
+      # that failed above still publishes its production image and the run ends
+      # red either way.
+      - name: build and publish the production images
+        run: ./prod/buildx.sh

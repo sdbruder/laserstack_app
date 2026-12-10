@@ -1,0 +1,7 @@
+#!/bin/sh
+# php-fpm as a runit service.
+#
+# /usr/local/bin/php-fpm is the symlink that prod/Dockerfile makes to the
+# php-fpm of the series. Without --fpm-config it reads /etc/php<abi>/php-fpm.conf,
+# which is its default. The error log is /dev/stderr, from zz-prod.conf.
+exec php-fpm --nodaemonize

@@ -12,6 +12,36 @@ that goes stale the next morning.
 
 ## 2026-12-10
 
+### Production images, built from the Alpine release
+
+`prod/` now publishes `laserstack/app-prod:<series>` for every series: nginx,
+php-fpm, runit and the PHP packages that the dev Dockerfile of that series
+installs, minus xdebug. No node, npm, yarn, git, sudo, vim, composer, phpunit,
+or the database clients. The container runs as uid 10001, answers on 8080, has a
+fixed document root and a health check.
+
+The earlier overlay built on top of `laserstack/app` and removed the toolchain
+with `apk del`. That removes files, not layers: it measured 331 MB, the same as
+its base. The production image builds from the same Alpine release as the dev
+image instead, and takes its PHP package list from `<series>/Dockerfile`, so the
+two images keep one surface.
+
+| series | dev | prod |
+| ------ | --- | ---- |
+| `7.4` | 277 MB | 79 MB |
+| `8.0` | 249 MB | 55 MB |
+| `8.1` | 331 MB | 77 MB |
+| `8.2` | 308 MB | 77 MB |
+| `8.3` | 317 MB | 83 MB |
+| `8.4` | 321 MB | 85 MB |
+| `8.5` | 328 MB | 94 MB |
+| `8.6` | — | 95 MB |
+
+The dev images are unchanged: the same directories, the same tools, the same
+smoke test. `prod/buildx.sh` publishes the production images after them in the
+nightly run, and `build-pull-request.yml` builds and smoke-tests one for a
+changed series, or for a change under `prod/` and `examples/`.
+
 ### 8.3, 8.4 and 8.5 move to Alpine 3.25
 
 `FROM alpine:3.25` instead of `3.24`, in those three directories. Alpine

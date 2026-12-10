@@ -1,11 +1,14 @@
 # Can these images run a single app in production?
 
 Checked image: `laserstack/app:8.5` (PHP 8.5.12, Alpine 3.24), built locally, plus the
-published Docker Hub tags.
+published Docker Hub tags. The blockers below are what `laserstack/app-prod`
+fixes; see "production images" for that image and its checks.
 
 ## Answer
 
-No, not as they are. Use them as a base, not as a finished production image.
+No, not as they are. Use them as a base, not as a finished production image —
+or use `laserstack/app-prod:<series>`, which is the same PHP surface without the
+workstation toolchain.
 
 The image is a developer-workstation image. It serves every project of the host
 through one wildcard vhost, it loads the Xdebug profiler, it runs as root, and it
@@ -42,58 +45,54 @@ image holds no application code, so you layer or mount the app at
 
 ## Minimum changes for one production app
 
-1. Pin the digest: `FROM laserstack/app:8.5@sha256:<digest>`, and take the digest
-   from a lock file. `prod/build.sh --update` writes it, `--check` reports a
-   moved base tag.
-2. Replace the vhost with a fixed root and a fixed `server_name`: take the set in
-   `examples/nginx`, see the section below.
-3. Remove Xdebug, and write `expose_php=Off` into a `conf.d` file.
-4. Run as a non-root user, or keep the root container but keep the app code on a
-   read-only mount owned by `nobody`.
-5. Raise `pm.max_children` to the size of the host. The nginx logs already go to
-   the container streams with `examples/nginx/nginx.conf`.
-6. Add a health check that requests a known path, and pass `--init`.
-7. Remove the development toolchain when you can, to shrink the CVE feed.
-8. Scan and sign the result in CI, and keep the pinned base digest under review.
+1. Start from `laserstack/app-prod:<series>`, or pin it by digest. It already
+   runs unprivileged, without Xdebug, with a fixed root and a health check.
+2. Bake the `server_name` when you build it (`APP_DOMAIN=… ./prod/build.sh 8.5`),
+   or mount your own vhost from `examples/nginx` over `/etc/nginx/http.d`.
+3. Behind a balancer that terminates TLS, build with `TRUST_FORWARDED_PROTO=1`
+   and a `TRUSTED_PROXY` range, so the app learns the scheme and the client
+   address.
+4. Raise `pm.max_children` to the size of the host with `PHP_MAX_CHILDREN`.
+5. Mount the app read-only at `/var/www/app`, and give uid 10001 the directories
+   it writes.
+6. Build the vendor directory before the image, or mount it: the image carries
+   no composer.
+7. Scan and sign the result in CI with `./prod/build.sh 8.5 --push --scan --sign`.
 
-## prod overlay
+## production images
 
-`prod/` builds one production image for one app on top of a pinned base, and
-applies the eight items of the list above.
+`prod/` builds `laserstack/app-prod:<series>` for every series. It is the same
+PHP surface as the dev image of that series, minus xdebug, without the
+workstation toolchain, and it runs unprivileged.
+
+The image builds from the Alpine release of the series and not from the dev
+image. `apk del` in a later layer leaves the bytes in the lower layers: the
+earlier overlay, which removed the toolchain from `laserstack/app:8.5`, measured
+331 MB, the same as its base. The image below is 94 MB.
 
 | File | What it does |
 | ---- | ------------ |
-| `Dockerfile` | the overlay: pinned base, unprivileged user, no toolchain, no Xdebug, production nginx, php, php-fpm and supervisord configurations |
-| `build.sh` | resolves the base digest, writes `digests.lock`, builds from the pin; optional `--push`, `--scan` and `--sign` |
-| `digests.lock` | the pinned base digest: the file that makes a rebuild reproducible |
-| `php/zz-prod.ini` | `expose_php = Off` |
-| `php/zz-prod-fpm.conf` | `pm.max_children`, the pool user `app`, and the pid file and error log of a non-root process |
-| `supervisord.conf` | supervisord without root: socket, pid file and logs under `/tmp` and on the container streams |
-
-Usage:
-
-```
-./prod/build.sh --update                      # resolve laserstack/app:8.5, write the lock
-APP_DOMAIN=app.example.com ./prod/build.sh    # build laserstack/app-prod:8.5
-./prod/build.sh --check                       # exit 1 when the base tag moved
-```
-
-Behind a balancer that terminates TLS:
+| `Dockerfile` | nginx, php-fpm, runit, the PHP packages of the series, the user, the vhost, the health check |
+| `build.sh` | one series; `--push` for both platforms, `--scan`, `--sign` |
+| `buildx.sh` | every series: build, smoke, publish `<series>`, `<php-version>` and `latest` |
+| `smoke.sh` | the check below, run before every push |
+| `lib.sh` | reads the Alpine release and the PHP packages of a series from `<series>/Dockerfile` |
+| `php/zz-prod.ini` | `expose_php=Off`, error handling, the 100 MiB sizes, opcache without timestamp checks |
+| `php/zz-prod-fpm.conf` | the pool: `pm.max_children`, the pid file and the error log of a non-root process |
+| `runit/php/run`, `runit/nginx/run` | one run script per service; runsvdir is PID 1 and restarts what exits |
 
 ```
+./prod/build.sh 8.5                                   # laserstack/app-prod:8.5
+APP_DOMAIN=app.example.com ./prod/build.sh 8.5        # one server_name
 TRUST_FORWARDED_PROTO=1 TRUSTED_PROXY=10.0.0.0/8 \
-APP_DOMAIN=app.example.com ./prod/build.sh
+  ./prod/build.sh 8.5                                 # behind a TLS balancer
+./prod/buildx.sh                                      # every series, for the nightly
 ```
-
-`--push` builds `linux/amd64` and `linux/arm64` and pushes. `--scan` runs trivy,
-or grype, and fails on HIGH and CRITICAL. `--sign` runs cosign, and needs
-`--push`. Both fail when the tool is not in `PATH`.
 
 | Variable | Default | Meaning |
 | -------- | ------- | ------- |
-| `PHP_SERIES` | `8.5` | base series, must match the lock |
-| `APP_DOMAIN` | required | the `server_name` of the app |
-| `IMAGE` / `TAG` | `laserstack/app-prod` / `$PHP_SERIES` | the image to build |
+| `APP_DOMAIN` | unset | the `server_name`; unset means `_`, so any Host reaches the app |
+| `IMAGE` / `TAG` | `laserstack/app-prod` / the series | the image to build |
 | `TRUST_FORWARDED_PROTO` | `0` | `1` takes the scheme from `X-Forwarded-Proto` |
 | `TRUSTED_PROXY` | `10.0.0.0/8` | the balancer range, used with `TRUST_FORWARDED_PROTO=1` |
 | `PHP_MAX_CHILDREN` | `16` | php-fpm `pm.max_children`, at least 8 |
@@ -108,46 +107,46 @@ docker run --init -p 8080:8080 \
   laserstack/app-prod:8.5
 ```
 
-- The container user is `app`, uid 10001. supervisord, nginx and php-fpm all run
-  as that user, and the app listens on 8080.
-- `--init`: supervisord is PID 1, and it reaps only its own children.
-- The app is read-only at `/var/www/app` and must be readable by uid 10001. The
-  directories the app writes to (cache, sessions, storage) need uid 10001
-  ownership: a named volume that you chown once, as in the example above.
-- The health check requests `http://127.0.0.1:8080$HEALTH_PATH`, through nginx
-  and php-fpm. Set `HEALTH_PATH` at run time for a different path.
-
 ### Verified
 
-Built both shapes from `laserstack/app:8.5@sha256:726f0d3d…` and ran them with a
-read-only application mount.
+Built and smoke-tested every series on 10 December 2026, `linux/arm64`:
+
+| series | size | php |
+| ------ | ---- | --- |
+| `7.4` | 79 MB | 7.4.33 |
+| `8.0` | 55 MB | 8.0.30 |
+| `8.1` | 77 MB | 8.1.34 |
+| `8.2` | 77 MB | 8.2.35 |
+| `8.3` | 83 MB | 8.3.37 |
+| `8.4` | 85 MB | 8.4.28 |
+| `8.5` | 94 MB | 8.5.13 |
+| `8.6` | 95 MB | 8.6.0 |
+
+The checks of `prod/smoke.sh`, on `8.5` and on every series:
 
 | Check | Result |
 | ----- | ------ |
-| `docker exec … id` | `uid=10001(app)`, and supervisord, nginx and php-fpm all run as `app` |
-| health status | `healthy`, exit code 0 |
-| `nginx -t` in the image | successful, no alert: `-e /dev/stderr` covers the compiled-in default log |
-| `GET /` | `200`, the application, with `Server: nginx` and no `X-Powered-By` |
-| `GET /.env` | `403`, and `/.well-known/security.txt` `200` |
-| static asset | `Cache-Control: max-age=2592000`, with the server headers inherited |
-| 2 MiB upload | `200`, `{"bytes":2097364}` |
-| `php -m` | no xdebug; `expose_php => Off` |
-| php-fpm | workers in the `www` pool, `pm.max_children = 16`, `error_log = /dev/stderr`, `pid = /tmp/php-fpm.pid` |
-| toolchain | no `git`, `sudo`, `vim`, `node`, `npm`, `yarn`, `composer`, `phpunit`; `psql`, `mysql`, `curl`, `bash` stay |
-| supervisord log | one line per event on the container stream, no duplicated output |
-| image metadata | `User=app`, `Expose 8080` (80 stays from the base image), base name and digest labels set |
-| `/tmp` after start | only the runtime files: nginx temp directories and pid, php-fpm pid, supervisord pid and socket |
-| balancer shape | `X-Forwarded-Proto: https` gives `{"https":"on"}`, and `{"https":""}` without it; `X-Forwarded-For: 203.0.113.9, 10.1.2.3` from a trusted peer gives `{"remote":"10.1.2.3"}` |
-| wrong digest | `docker buildx build --build-arg BASE_IMAGE=laserstack/app:8.5@sha256:0000…` fails with `not found`; without `BASE_IMAGE` it fails with `base name should not be blank` |
-| `--check` | reports the base tag as still pinned, exit 0 |
+| `docker inspect` | `User=app`, `Expose 8080`, health status `healthy` |
+| `id -u` in the container | `10001` |
+| `ps -o user` | every process runs as `app` |
+| `GET /` | `200`, the application, `expose_php` empty, no Xdebug |
+| extensions | mbstring, intl, gd, pdo_mysql, pdo_pgsql, mysqli, zip, xsl, sodium, pcntl, json, redis and memcached loaded |
+| toolchain | no `composer`, `phpunit`, `node`, `npm`, `yarn`, `git`, `vim`, `sudo`, `mysql`, `psql` |
+| `GET /.env` | `403` |
+| static asset | `Cache-Control: max-age=2592000` |
+| kill the php-fpm master | runit restarts it, and the app answers `200` again |
+| inventory | `/etc/laserstack/versions.txt` names php, nginx and runit; `packages.txt` present |
+| balancer shape | `X-Forwarded-Proto: https` gives `{"https":"on"}`, and `{"https":""}` without it |
+| generic vhost | `server_name _`, and a request to the published port reaches the app |
 
-Two notes from the run:
+Two notes:
 
-- `php-fpm` logs `NOTICE: [pool www] 'user' directive is ignored when FPM is not
-  running as root`. The workers run as `app` either way, and the directive
+- `php-fpm` logs one `NOTICE: [pool www] 'user' directive is ignored when FPM is
+  not running as root`. The workers run as `app` either way, and the directive
   matters when someone starts the image as root.
-- BuildKit warns `InvalidDefaultArgInFrom` for `BASE_IMAGE`. It has no default on
-  purpose, so a build without a pin fails instead of pulling a moving tag.
+- `less` and `nc` are busybox applets, so they exist in any Alpine image. The
+  smoke test does not claim otherwise; `vim`, `git`, `sudo`, `node`, `mysql` and
+  `psql` are the real absences.
 
 ## nginx examples
 
@@ -233,3 +232,13 @@ curl -s -o /dev/null -w '%{http_code}\n' -F file=@2mib.bin -H 'Host: myapp.test'
 
 The same checks against `examples/nginx` answer `403` for `/.env` and `200` for
 the 2 MiB upload.
+
+The production image:
+
+```
+./prod/build.sh 8.5
+./prod/smoke.sh laserstack/app-prod:8.5 8.5
+docker run --rm --entrypoint /bin/sh laserstack/app-prod:8.5 -c 'id; php -m | grep -ci xdebug'
+docker image inspect laserstack/app-prod:8.5 --format 'User=[{{.Config.User}}] Health=[{{.Config.Healthcheck}}]'
+docker run --rm --entrypoint /bin/sh laserstack/app-prod:8.5 -c 'command -v mysql psql composer node; echo exit=$?'
+```
