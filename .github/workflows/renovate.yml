@@ -57,5 +57,5 @@ jobs:
         with:
           # the github-actions manager tracks this input: it is the tag of the
           # ghcr.io/renovatebot/renovate image
-          renovate-version: 44.264.1
+          renovate-version: 45.25.3
           token: ${{ secrets.RENOVATE_TOKEN }}
