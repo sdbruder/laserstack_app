@@ -1,0 +1,8 @@
+#!/bin/sh
+# nginx as a runit service.
+#
+# -e /dev/stderr points the initial error log at the container stream: a
+# non-root nginx cannot open the compiled-in default, /var/lib/nginx/logs, and
+# prints an alert on every start without it. The access log goes to
+# /dev/stdout from nginx.conf.
+exec nginx -g 'daemon off;' -e /dev/stderr

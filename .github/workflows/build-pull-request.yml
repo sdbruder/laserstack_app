@@ -60,15 +60,25 @@ jobs:
             ./smoke.sh "laserstack/app:pr-$dir" "$dir"
           done
 
-      - name: build the production overlay
+      - name: build the production images
         env:
           FILES: ${{ steps.changed.outputs.files }}
-          APP_DOMAIN: pr.example.com
         run: |
           set -euo pipefail
-          if ! printf '%s\n' "$FILES" | grep -qE '^(prod|examples)/'; then
-            echo "no file of the production overlay changed"
+          if ! printf '%s\n' "$FILES" | grep -qE '^(prod|examples)/|^[0-9]+\.[0-9]+/Dockerfile$'; then
+            echo "nothing the production image is built from changed"
             exit 0
           fi
-          # the digest of prod/digests.lock, built on top of the published base
-          ./prod/build.sh
+          # one production image per changed series; a change under prod/ or
+          # examples/ alone builds the newest series, which is the one the
+          # shared files reach first
+          dirs="$(printf '%s\n' "$FILES" \
+            | awk -F/ '$1 ~ /^[0-9]+\.[0-9]+$/ && $2 == "Dockerfile" { print $1 }' \
+            | sort -u)"
+          [ -n "$dirs" ] || dirs="$(ls -d [0-9]*.[0-9]* | sort -rV | head -n1)"
+          for dir in $dirs; do
+            echo "=== prod $dir ----------------------------"
+            ./prod/build.sh "$dir"
+            # the same smoke test that prod/buildx.sh runs before its push
+            ./prod/smoke.sh "laserstack/app-prod:$dir" "$dir"
+          done
