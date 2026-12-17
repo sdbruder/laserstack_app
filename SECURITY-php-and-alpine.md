@@ -206,8 +206,10 @@ ad-hoc local loops for long-term monitoring. GitHub schedule events can start
 late (nightly scheduled runs in this repo have started 4–8 h after their cron
 time; the `13:37` and `14:07` watcher slots had not started by 14:18 UTC). For
 the 2026-12-17 release window a local supervised service
-(`php-sec-retry` running `/tmp/laserstack-php-retry.sh`) polls every 2 minutes
-and stops once `nightly-publish.yml` is dispatched; it is not a durable
+(`php-sec-retry` running `/tmp/laserstack-php-retry.sh`) polls every 2 minutes.
+It stays active across piecemeal Alpine updates (the watcher deduplicates
+re-dispatches per drift marker) and exits only after a dispatch and all five
+series match `README.md`, or when stopped manually; it is not a durable
 replacement for the GitHub workflow.
 
 ## 4. Current state (2026-12-17 ~14:18 UTC)
@@ -276,7 +278,8 @@ Notes on the table:
 - Remote monitoring is `.github/workflows/php-alpine-watch.yml` (see
   *Monitoring automation* above). A local 2-minute retry service is active
   during the 2026-12-17 release window because GitHub schedule runs are late;
-  it stops once the publish is dispatched.
+  it continues across piecemeal series updates and exits after all five series
+  match `README.md` (or manually).
 
 ### Recent PHP/Alpine fix history
 
