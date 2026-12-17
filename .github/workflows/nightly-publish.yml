@@ -49,6 +49,9 @@ jobs:
       # The production images of the same series, from the same Alpine release
       # and the same PHP packages. They run after the dev images, so a series
       # that failed above still publishes its production image and the run ends
-      # red either way.
+      # red either way. !cancelled() is what makes that true when buildx.sh
+      # exits non-zero for one skipped series: without it this step is skipped
+      # and no production image publishes, including the series that succeeded.
       - name: build and publish the production images
+        if: ${{ !cancelled() }}
         run: ./prod/buildx.sh
