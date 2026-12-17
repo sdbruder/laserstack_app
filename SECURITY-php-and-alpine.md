@@ -127,6 +127,12 @@ Notes:
   Alpine publishes the rebuild) the simulation succeeds, no repo line is added
   and no pin is installed. `prod/lib.sh` also starts its package scan at the
   `set -- --repository=` line so it picks up the 8.6 list.
+  **Removal condition:** remove the fallback from both Dockerfiles once Alpine's
+  `edge/testing/aarch64` `php86` packages no longer depend on
+  `so:libxml2.so.2` (check `pkgver` and the `php86-*` `D:` lines in the aarch64
+  APKINDEX; the current watcher prints `CAN-REMOVE-FALLBACK`). Then rebuild
+  8.6 so the images pick up edge's libxml2/libxslt; the fallback is dormant
+  until then, but leave it no longer than necessary.
 - Renovate never bumps `FROM alpine:` for the older directories; the rule is
   "the newest Alpine release that still packages that series". PHP 8.6 runs on
   `alpine:edge` with `php86` from
