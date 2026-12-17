@@ -202,9 +202,15 @@ with `contents: read`, `issues: write` and `actions: write`. Its script
   closes that issue.
 
 The workflow uses the repository `GITHUB_TOKEN`; do not replace it with
-ad-hoc local loops for long-term monitoring.
+ad-hoc local loops for long-term monitoring. GitHub schedule events can start
+late (nightly scheduled runs in this repo have started 4–8 h after their cron
+time; the `13:37` and `14:07` watcher slots had not started by 14:18 UTC). For
+the 2026-12-17 release window a local supervised service
+(`php-sec-retry` running `/tmp/laserstack-php-retry.sh`) polls every 2 minutes
+and stops once `nightly-publish.yml` is dispatched; it is not a durable
+replacement for the GitHub workflow.
 
-## 4. Current state (2026-12-17 ~13:30 UTC)
+## 4. Current state (2026-12-17 ~14:18 UTC)
 
 ### Series we publish
 
@@ -213,19 +219,19 @@ ad-hoc local loops for long-term monitoring.
 | `7.4` | `alpine:3.15` | v3.15 | `php7`, community | `7.4.33-r1` / `7.4.33-r1` | `7.4.33` | eol, 2022-11-28 |
 | `8.0` | `alpine:3.16` | v3.16 | `php8`, community | `8.0.30-r0` / `8.0.30-r0` | `8.0.30` | eol, 2023-11-26 |
 | `8.1` | `alpine:3.19` | v3.19 | `php81`, community | `8.1.34-r0` / `8.1.34-r0` | `8.1.34` | eol, 2025-12-31 |
-| `8.2` | `alpine:3.22` | v3.22 | `php82`, community | `8.2.35-r0` / `8.2.35-r0` | `8.2.36` | security, 2026-12-31 |
-| `8.3` | `alpine:3.25` | v3.25 | `php83`, community | `8.3.37-r0` / `8.3.37-r0` | `8.3.37` | security, 2027-12-31 |
-| `8.4` | `alpine:3.25` | v3.25 | `php84`, community | `8.4.28-r0` / `8.4.28-r0` | `8.4.28` | stable, security end 2028-12-31 |
-| `8.5` | `alpine:3.25` | v3.25 | `php85`, community | `8.5.13-r0` / `8.5.13-r0` | `8.5.13` | stable, security end 2029-12-31 |
-| `8.6` | `alpine:edge` | edge | `php86`, **testing** (`ARG PHP_REPO`) | `8.6.0-r0` / `8.6.0-r1` | `8.6.0` | stable, security end 2030-12-31 |
+| `8.2` | `alpine:3.22` | v3.22 | `php82`, community | `8.2.35-r0` / `8.2.35-r0` | `8.2.37` | security, 2026-12-31 |
+| `8.3` | `alpine:3.25` | v3.25 | `php83`, community | `8.3.37-r0` / `8.3.37-r0` | `8.3.38` | security, 2027-12-31 |
+| `8.4` | `alpine:3.25` | v3.25 | `php84`, community | `8.4.28-r0` / `8.4.28-r0` | `8.4.29` | stable, security end 2028-12-31 |
+| `8.5` | `alpine:3.25` | v3.25 | `php85`, community | `8.5.13-r0` / `8.5.13-r0` | `8.5.14` | stable, security end 2029-12-31 |
+| `8.6` | `alpine:edge` | edge | `php86`, **testing** (`ARG PHP_REPO`) | `8.6.0-r0` / `8.6.0-r1` | `8.6.1` | stable, security end 2030-12-31 |
 
 Notes on the table:
 
 - `8.2` is behind upstream: Alpine v3.22 has not shipped `8.2.36`
-  (2026-11-19). The last v3.22 `php82` commit is 2026-10-22
-  (`security upgrade to 8.2.35`); `master/testing/php82` has `8.2.36`. Watch
-  whether v3.22 gets today's release at all; if it does not, the 8.2 image
-  cannot receive the fix from v3.22.
+  (2026-11-19) or `8.2.37` (2026-12-17). The last v3.22 `php82` commit is
+  2026-10-22 (`security upgrade to 8.2.35`); `master/testing/php82` had
+  `8.2.36`. Watch whether v3.22 gets today's release at all; if it does not,
+  the 8.2 image cannot receive the fix from v3.22.
 - `8.6` is on `alpine:edge`, `edge/testing`. On 2026-12-17 `php86` differs
   between architectures: aarch64 is `8.6.0-r0` (built against
   `so:libxml2.so.2` + old libxslt) while x86_64 is `8.6.0-r1` (the 2026-12-14
@@ -268,8 +274,9 @@ Notes on the table:
   UTC. The PHP package stays 8.6.0; only the temporary libxml2/libxslt pair on
   the arm64 leg comes from v3.25.
 - Remote monitoring is `.github/workflows/php-alpine-watch.yml` (see
-  *Monitoring automation* above); local ad-hoc watchers are retired once the
-  workflow is merged and verified.
+  *Monitoring automation* above). A local 2-minute retry service is active
+  during the 2026-12-17 release window because GitHub schedule runs are late;
+  it stops once the publish is dispatched.
 
 ### Recent PHP/Alpine fix history
 
@@ -279,3 +286,28 @@ Notes on the table:
 | 2026-11-18 | nginx advisories (see `SECURITY-2026-11-nginx-http2-rce.md`); Alpine published nginx 1.30.7 on 2026-11-19. | Not PHP, but same "check both arches" trap: 8.2 arm64 received nginx `r7` then `r8` only after a second dispatch. |
 | 2026-11-19 | PHP 8.2.36, 8.3.37, 8.4.28, 8.5.13 security releases; PHP 8.6.0 initial release. | v3.25 `php83`/`php84`/`php85` bumped 2026-11-19 19:45–19:49 UTC; `master/testing/php86` 8.6.0 and `master/testing/php82` 8.2.36; **v3.22 `php82` stayed at 8.2.35** (no 8.2.36 commit). |
 | 2026-12-16 18:54 UTC | PHP security team announces an upcoming **critical** security release for 2026-12-17 14:00–14:30 UTC, covering all supported branches 8.2–8.6; highest severity CRITICAL; critical issues require non-default configuration or uncommon setups. CVEs and fixed versions not yet public at the time of writing. | Watch the five branch/package pairs in the procedure above, both architectures each. |
+| 2026-12-17 14:00 UTC | PHP 8.2.37, 8.3.38, 8.4.29, 8.5.14 and 8.6.1 security releases published; 15 PHP repo advisories (5 critical, 3 high, 7 medium), published 14:13 UTC. Tarballs and release index updated by 14:16 UTC. | At 14:18 UTC Alpine APKINDEX and aports APKBUILD were still unchanged on both architectures: `php82 8.2.35`, `php83 8.3.37`, `php84 8.4.28`, `php85 8.5.13`, `php86 8.6.0-r0/r1`. |
+
+### 2026-12-17 PHP security advisories
+
+Severity and dates from the PHP repository security advisories API
+(`repos/php/php-src/security-advisories`); all five branches list the same 15
+fixes in their changelogs.
+
+| Severity | GHSA | CVE | Issue |
+| -------- | ---- | --- | ----- |
+| critical | GHSA-2pc2-jj6q-5rph | CVE-2026-151070 | MySQL string escaping bypass with the gb18030 charset can lead to SQL injection |
+| critical | GHSA-6mvj-rw88-vq2q | CVE-2026-151113 | PHP Apache module use-after-free during internal redirects |
+| critical | GHSA-72xx-jh52-448m | CVE-2026-150691 | JIT memory corruption after a process is terminated during a compilation |
+| critical | GHSA-8w5p-3fr7-83xp | CVE-2026-128988 | Shell escaping bypass with legacy charsets can lead to command injection |
+| critical | GHSA-q3c8-9r63-7m6r | CVE-2026-150630 | PHP Apache module memory corruption after an included script is aborted |
+| high | GHSA-2cjx-4p9f-p5vq | CVE-2026-150739 | Unbounded loop in DateTimeZone::getTransitions() can lead to denial of service |
+| high | GHSA-626f-5vcj-8h2p | CVE-2024-8928 | Temporary files left behind by aborted requests can fill the disk |
+| high | GHSA-m3cg-vcm6-v2vc | CVE-2026-150185 | Stale multibyte state in shell escaping can hang requests on ZTS builds |
+| medium | GHSA-2j6r-mvv5-p6pf | CVE-2026-151056 | SOAP WSDL schema group references resolved without a depth limit can crash PHP |
+| medium | GHSA-588p-2r25-9crr | CVE-2026-151083 | Mysqlnd over-reads in greeting and column definition packets |
+| medium | GHSA-846w-7xwm-8x7c | CVE-2026-150690 | OPcache shared cache type confusion can crash PHP workers |
+| medium | GHSA-8mvj-9vcm-2r68 | CVE-2026-150728 | Session files handler leaks path existence in strict mode |
+| medium | GHSA-jh9v-8282-q3w8 | CVE-2026-151112 | PDO Firebird BLOB fetch can return uninitialized memory |
+| medium | GHSA-m3cq-rxj5-32q9 | CVE-2026-151055 | SOAP WSDL schema attribute that refers to itself can crash PHP |
+| medium | GHSA-q8fm-p8fx-h6r6 | CVE-2026-150387 | PHP-FPM sample status page XSS via status values inserted as HTML |
