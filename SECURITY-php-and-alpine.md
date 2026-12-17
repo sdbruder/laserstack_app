@@ -1,0 +1,225 @@
+# PHP security releases and Alpine packaging
+
+Standing reference for PHP security releases as they reach the `laserstack/app`
+and `laserstack/app-prod` images. Updated 2026-12-17 (UTC). Update the
+*Current state* section at the end after each release or Alpine packaging move instead of
+researching the links and traps again.
+
+## 1. Sources of data
+
+### PHP upstream
+
+| What | Where | Notes |
+| ---- | ----- | ----- |
+| Releases and dates per series | `https://www.php.net/releases/index.php?version=8.4&max=4&json` | The JSON object includes non-release keys; keep only keys matching `^[0-9]+\.[0-9]+\.[0-9]+$`. |
+| Branch lifecycle (`stable`, `security`, `eol`) and EOL dates | `https://www.php.net/releases/branches.php` with `Accept: application/json` | Returns every branch with `latest`, `initial_release`, `active_support_end`, `security_support_end`. |
+| Release announcements | `https://www.php.net/archive/2026.php`, `https://news-web.php.net/php.announce/` | The PHP security team announces upcoming coordinated releases here before the fixes are public. |
+| Fixed CVEs and GHSAs per version | `https://www.php.net/ChangeLog-8.php#8.4.28` (anchors are version numbers), `https://www.php.net/ChangeLog-7.php` for 7.x | Each entry reads `Fixed GHSA-… (…). (CVE-…).` |
+| Advisory database | `https://github.com/php/php-src/security/advisories` | GHSA entries; the changelog links to them by GHSA id. |
+| Release archive pages | `https://www.php.net/releases/8.4.28.php` | Redirects to the release page. |
+
+Commands used:
+
+```sh
+# upstream versions and dates per series
+for v in 8.2 8.3 8.4 8.5 8.6; do
+  printf 'PHP %s: ' "$v"
+  curl -fsSL "https://www.php.net/releases/index.php?version=$v&max=4&json" \
+    | jq -r 'to_entries[] | select(.key|test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) | "\(.key) \(.value.date)"' \
+    | head -3 | paste -sd ', ' -
+done
+
+# lifecycle
+curl -fsSL -H 'Accept: application/json' https://www.php.net/releases/branches.php \
+  | jq -r '.[] | select(.branch|test("^(7|8)\\.|^8\\.")) | [.branch,.latest,.state,.security_support_end[0:10]]|@tsv'
+
+# CVEs/GHSAs of one release
+curl -fsSL https://www.php.net/ChangeLog-8.php \
+  | sed -n '/id="8.4.28"/,/id="8.4.27"/p' | grep -E 'CVE-|GHSA-'
+```
+
+### Alpine Linux
+
+| What | Where | Notes |
+| ---- | ----- | ----- |
+| The package a build will actually install | `https://dl-cdn.alpinelinux.org/alpine/<branch>/<repo>/<arch>/APKINDEX.tar.gz` | The source of truth. Check both `aarch64` and `x86_64`: builders publish per arch and can lag. |
+| Index publication time | `curl -sSI <APKINDEX URL>` → `last-modified` / `etag` | Cheap polling; download the index only when the header changes. |
+| Packaging history and commit messages | Official Alpine aports: `https://gitlab.alpinelinux.org/alpine/aports` | Branches: `3.22-stable`, `3.25-stable`, `master` (edge). Paths: `community/phpXY`; PHP 8.6 is `testing/php86`. Commits look like `community/php85: security upgrade to 8.5.13`. The GitHub `alpinelinux/aports` repository is a mirror only; builds and checks here do not use it. |
+| Alpine's own CVE list for a package revision | `# secfixes:` block in the APKBUILD on the official Alpine GitLab (`pkgver`/`pkgrel` at the top) | Raw: `https://gitlab.alpinelinux.org/alpine/aports/-/raw/3.25-stable/community/php85/APKBUILD`. This is a research aid, not a build-job dependency. |
+| Package browser | `https://pkgs.alpinelinux.org/packages?name=php85&branch=v3.25&repo=community&arch=aarch64` | Convenient human view of the same index. |
+| Alpine releases and support | `https://alpinelinux.org/releases/` | Branches currently published go up to `v3.25`. |
+
+Commands used:
+
+```sh
+# current package version in one branch/repo/arch
+pkgver() { # branch repo arch pkg
+  curl -fsSL "https://dl-cdn.alpinelinux.org/alpine/$1/$2/$3/APKINDEX.tar.gz" \
+    | tar xzO APKINDEX \
+    | awk -v pkg="$4" 'BEGIN{RS="";FS="\n"} {p="";v=""; for(i=1;i<=NF;i++){if($i ~ "^P:") p=substr($i,3); if($i ~ "^V:") v=substr($i,3)} if(p==pkg) print v}' \
+    | sort -V | tail -1
+}
+pkgver v3.25 community aarch64 php85
+pkgver v3.25 community x86_64  php85
+
+# packaging commits for one series (official Alpine GitLab API)
+curl -fsSL 'https://gitlab.alpinelinux.org/api/v4/projects/alpine%2Faports/repository/commits?ref_name=3.25-stable&path=community%2Fphp85&per_page=5' \
+  | jq -r '.[] | "\(.committed_date) \(.title)"'
+
+# Alpine's secfixes for the current package (official Alpine GitLab raw)
+curl -fsSL 'https://gitlab.alpinelinux.org/alpine/aports/-/raw/3.25-stable/community/php85/APKBUILD' \
+  | grep -n '^pkgver=\|^pkgrel=\|^# secfixes:'
+```
+
+Notes:
+
+- **Build jobs do not depend on package repository mirrors for secfixes.**
+  `buildx.sh` and `prod/buildx.sh` only run `apk update && apk upgrade` and
+  `apk add` against the Alpine repository URLs written in the Dockerfiles
+  (`dl-cdn.alpinelinux.org`). They never query aports, GitHub mirrors, OSV or
+  `secfixes` metadata. Whether a fix reached an image is decided after the push
+  from the upstream PHP release notes and the installed package versions on
+  both architectures. The sources below are for human review and the release
+  procedure, not steps inside the build scripts.
+- Alpine records `secfixes` in the APKBUILD as comments keyed by the package
+  version-revision (`8.5.13-r0:`). The commit that bumps `pkgver` is the signal
+  that the CVE list exists; the APKINDEX `last-modified` is the signal that the
+  package is actually installable.
+- The OSV API (`https://api.osv.dev/v1/query`) returned 0 entries for all
+  current `Alpine:v3.2x` PHP packages on 2026-12-17. Do not rely on OSV alone
+  for Alpine PHP fixes; use the APKBUILD `secfixes` block and the upstream
+  changelog.
+- Stable branches may skip a series. `v3.22` `php82` has stayed at `8.2.35-r0`
+  since 2026-10-22 even though upstream released `8.2.36` on 2026-11-19 and
+  Alpine's `master` `testing/php82` went to `8.2.36`. Check the actual branch
+  index or commit log, not an assumption that the branch follows upstream.
+
+## 2. How these images pick PHP
+
+- Each dev directory (`7.4/` … `8.6/`) has a `Dockerfile` with a `FROM`
+  Alpine line, a `#PHP phpXY` marker, and (only for 8.6) `ARG PHP_REPO=`.
+- No Dockerfile pins a PHP package version. The build runs `apk update &&
+  apk upgrade` and `apk add` at build time, so a rebuild after Alpine moves a
+  package picks the new package up.
+- `buildx.sh` reads `FROM`, `#PHP` and `ARG PHP_REPO` from the directory,
+  resolves the current package version with `apk add --repository=… $PHP` in a
+  container, and publishes `laserstack/app:<series>`, `:<php-version>` and
+  `:latest` (`APP_LATEST=8.5` in the workflow).
+- `prod/lib.sh` derives the production image's Alpine release, PHP package,
+  package repository and php package list from the dev Dockerfile. `prod/
+  Dockerfile` builds from the Alpine release, not from the dev image.
+  `prod/buildx.sh` publishes `laserstack/app-prod:<series>`,
+  `:<php-version>` and `:latest` (8.5).
+- `.github/workflows/nightly-publish.yml` runs both scripts: schedule
+  `23 21 * * *` UTC (GitHub queues scheduled runs four to eight hours late) and
+  `workflow_dispatch`. Pull requests run `build-pull-request.yml`; master
+  pushes require a PR and the `build` check.
+- The production step runs with `if: ${{ !cancelled() }}`: if the dev step
+  exits non-zero because one series (usually 8.6 on edge) was skipped, the
+  production images of the other series still publish. Before PR #32
+  (2026-12-17) a single failed dev series skipped the whole production step.
+- Renovate never bumps `FROM alpine:` for the older directories; the rule is
+  "the newest Alpine release that still packages that series". PHP 8.6 runs on
+  `alpine:edge` with `php86` from
+  `https://dl-cdn.alpinelinux.org/alpine/edge/testing`; if Alpine promotes
+  `php86` to `edge/community`, remove the `ARG PHP_REPO` line from
+  `8.6/Dockerfile` (README says this too).
+
+## 3. Rebuild procedure for a PHP security release
+
+1. **Read the upstream notice** on php.net (`archive/YYYY.php`), the php.announce
+   thread and the changelog anchors. Record fixed versions and CVE/GHSA ids.
+2. **Watch Alpine packaging** on both architectures:
+   - `3.22`: `v3.22/community/aarch64` and `x86_64` for `php82`
+   - `3.25`: `v3.25/community/aarch64` and `x86_64` for `php83`, `php84`, `php85`
+   - edge: `edge/testing/aarch64` and `x86_64` for `php86`
+   Poll `last-modified` on the APKINDEX URLs, download the index when it changes
+   and check the package version. Do not dispatch when only one architecture
+   has moved: the two legs of one buildx build resolve packages separately and
+   can publish different revisions. On 2026-11-19 the `8.2` arm64 leg picked up
+   nginx `r7` while amd64 had `r8`; a dispatch at 12:40 UTC rebuilt both legs.
+3. **Dispatch the publish** (`workflow_dispatch` starts promptly compared with
+   the scheduled queue):
+   ```sh
+   gh workflow run nightly-publish.yml --ref master
+   gh run list --workflow nightly-publish.yml --limit 3
+   gh run watch <run-id> --compact
+   ```
+   The run can end red while a series is skipped (today usually `8.6` on edge).
+   Check the step log for `not published:` and confirm the production step ran.
+4. **Verify the published tags on both architectures** (`docker run` does not
+   pull automatically; always `docker pull` first, otherwise you inspect a
+   stale local image):
+   ```sh
+   docker pull laserstack/app:8.5 laserstack/app-prod:8.5
+   for p in linux/amd64 linux/arm64; do
+     docker run --rm --platform "$p" --entrypoint sh laserstack/app:8.5 \
+       -c 'cat /etc/alpine-release; apk info -v | grep "^php85-" | head -3; grep "^php " /etc/laserstack/versions.txt'
+     docker run --rm --platform "$p" --entrypoint sh laserstack/app-prod:8.5 \
+       -c 'apk info -v | grep "^php85-8" | head -3'
+   done
+   docker buildx imagetools inspect laserstack/app-prod:8.5
+   ```
+   `latest` must share the digest of `8.5`.
+5. Update the README snapshot table and `CHANGELOG.md` when patch versions
+   move (same edits as the `laserstack-version-drift-refresh` procedure).
+
+## 4. Current state (2026-12-17 ~12:40 UTC)
+
+### Series we publish
+
+| Dir | Dockerfile base | Alpine branch | PHP package, repo | Package now (aarch64 / x86_64) | Upstream latest | PHP status (security end) |
+| --- | --------------- | ------------- | ----------------- | ------------------------------ | --------------- | ------------------------- |
+| `7.4` | `alpine:3.15` | v3.15 | `php7`, community | `7.4.33-r1` / `7.4.33-r1` | `7.4.33` | eol, 2022-11-28 |
+| `8.0` | `alpine:3.16` | v3.16 | `php8`, community | `8.0.30-r0` / `8.0.30-r0` | `8.0.30` | eol, 2023-11-26 |
+| `8.1` | `alpine:3.19` | v3.19 | `php81`, community | `8.1.34-r0` / `8.1.34-r0` | `8.1.34` | eol, 2025-12-31 |
+| `8.2` | `alpine:3.22` | v3.22 | `php82`, community | `8.2.35-r0` / `8.2.35-r0` | `8.2.36` | security, 2026-12-31 |
+| `8.3` | `alpine:3.25` | v3.25 | `php83`, community | `8.3.37-r0` / `8.3.37-r0` | `8.3.37` | security, 2027-12-31 |
+| `8.4` | `alpine:3.25` | v3.25 | `php84`, community | `8.4.28-r0` / `8.4.28-r0` | `8.4.28` | stable, security end 2028-12-31 |
+| `8.5` | `alpine:3.25` | v3.25 | `php85`, community | `8.5.13-r0` / `8.5.13-r0` | `8.5.13` | stable, security end 2029-12-31 |
+| `8.6` | `alpine:edge` | edge | `php86`, **testing** (`ARG PHP_REPO`) | `8.6.0-r0` / `8.6.0-r1` | `8.6.0` | stable, security end 2030-12-31 |
+
+Notes on the table:
+
+- `8.2` is behind upstream: Alpine v3.22 has not shipped `8.2.36`
+  (2026-11-19). The last v3.22 `php82` commit is 2026-10-22
+  (`security upgrade to 8.2.35`); `master/testing/php82` has `8.2.36`. Watch
+  whether v3.22 gets today's release at all; if it does not, the 8.2 image
+  cannot receive the fix from v3.22.
+- `8.6` is on `alpine:edge`, `edge/testing`. On 2026-12-17 `php86` differs
+  between architectures: aarch64 is `8.6.0-r0` (built against
+  `so:libxml2.so.2`) while x86_64 is `8.6.0-r1` (the 2026-12-14 rebuild against
+  libxml2 2.15.4). `edge` main now has `libxml2 2.15.4-r0`; the arm64 leg cannot
+  resolve `php86-8.6.0-r0`'s `so:libxml2.so.2`, so the 8.6 build fails on arm64
+  until Alpine publishes the arm64 rebuild. The other seven series still build.
+- Only `8.2`–`8.6` are upstream-supported PHP branches today. `7.4`, `8.0` and
+  `8.1` are EOL and frozen at 7.4.33/8.0.30/8.1.34; do not expect Alpine to
+  patch them.
+
+### Docker Hub and workflow state
+
+- Last failed scheduled nights: 2026-12-15 (8.6 `php86`/libxml2 during load),
+  2026-12-16 and 2026-12-17 (8.6 push on arm64), all failing after / around the
+  8.6 series; production tags stayed on the 2026-12-14 publish.
+- Fix merged: PR #32 / commit `c09a65d` (2026-12-17) adds
+  `if: ${{ !cancelled() }}` to the production step in
+  `.github/workflows/nightly-publish.yml`.
+- Verification `workflow_dispatch` run `50053455050` (2026-12-17 12:31–12:47
+  UTC, commit `c09a65d`) proved the fix: the dev step failed only on
+  `8.6(push)`, and the production step still ran and failed only on
+  `8.6(push)`. Dev tags `7.4`–`8.5` published 12:34–12:42 UTC; prod tags
+  `7.4`–`8.5` published 12:43–12:46 UTC (including `latest` = 8.5). `8.6` was
+  not republished and remains on the 2026-12-14 build.
+- Before this dispatch, the 2026-12-17 01:50 nightly had left dev `8.6` on
+  2026-12-14 09:37 UTC and every `app-prod` tag on 2026-12-14 09:50–09:54 UTC.
+- The 8.6 failure is specific to `alpine:edge`/`edge/testing`; the other seven
+  series now have both dev and prod images built 2026-12-17.
+
+### Recent PHP/Alpine fix history
+
+| Date | Upstream | Alpine packaging |
+| ---- | -------- | ----------------- |
+| 2026-10-21 | PHP 8.2.35, 8.3.36, 8.4.27, 8.5.12 security releases (October cycle, includes PHP2Shell fixes CVE-2026-109618 / CVE-2026-109619). | v3.22 `php82` bumped to 8.2.35 on 2026-10-22; v3.25 `php83`/`php84`/`php85` bumped to 8.3.36 / 8.4.27 / 8.5.12. |
+| 2026-11-18 | nginx advisories (see `SECURITY-2026-11-nginx-http2-rce.md`); Alpine published nginx 1.30.7 on 2026-11-19. | Not PHP, but same "check both arches" trap: 8.2 arm64 received nginx `r7` then `r8` only after a second dispatch. |
+| 2026-11-19 | PHP 8.2.36, 8.3.37, 8.4.28, 8.5.13 security releases; PHP 8.6.0 initial release. | v3.25 `php83`/`php84`/`php85` bumped 2026-11-19 19:45–19:49 UTC; `master/testing/php86` 8.6.0 and `master/testing/php82` 8.2.36; **v3.22 `php82` stayed at 8.2.35** (no 8.2.36 commit). |
+| 2026-12-16 18:54 UTC | PHP security team announces an upcoming **critical** security release for 2026-12-17 14:00–14:30 UTC, covering all supported branches 8.2–8.6; highest severity CRITICAL; critical issues require non-default configuration or uncommon setups. CVEs and fixed versions not yet public at the time of writing. | Watch the five branch/package pairs in the procedure above, both architectures each. |
