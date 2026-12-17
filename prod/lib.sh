@@ -23,11 +23,13 @@ prod_read_dev() {
   [ -n "$PHP" ] || { echo "prod: $dockerfile has no '#PHP' marker" >&2; return 1; }
 }
 
-# the php packages of a dev Dockerfile, minus xdebug, one per line
+# the php packages of a dev Dockerfile, minus xdebug, one per line.
+# 8.6 builds its package list on a `set --` line so the same list can feed the
+# apk simulation before the install; the other Dockerfiles list them after apk add.
 prod_php_packages() {
   local dockerfile="$PROD_REPO/$1/Dockerfile"
   awk '
-    /apk (--no-cache )?add/ { in_add = 1 }
+    /apk (--no-cache )?add|set -- --repository=/ { in_add = 1 }
     in_add {
       line = $0
       sub(/\\$/, "", line)

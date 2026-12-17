@@ -12,11 +12,20 @@ LABEL maintainer="Sergio Bruder"
 
 WORKDIR /var/www/html
 
-# opcache and json are built into the php86 package, no separate packages
+# opcache and json are built into the php86 package, no separate packages.
+#
+# Alpine's aarch64 edge repositories stopped publishing on 2026-12-15, so on
+# 2026-12-17 edge/testing/aarch64 still carried php86-8.6.0-r0 built against
+# libxml2 2.13 (so:libxml2.so.2) while edge/main carried libxml2 2.15.4
+# (so:libxml2.so.16), libxslt was rebuilt against it, and x86_64 already had
+# php86-8.6.0-r1 for the new libxml2. When the simulation sees that old
+# dependency, install the libxml2/libxslt pair the old package was built
+# against from v3.25/main. Once Alpine publishes the aarch64 rebuild the
+# simulation succeeds and no pin is installed.
 RUN \
   apk update \
   && apk upgrade \
-  && apk add --repository="$PHP_REPO" \
+  && set -- --repository="$PHP_REPO" \
   php86-mbstring php86-iconv php86-intl php86-gd php86-session \
   php86-simplexml php86-xml php86-xmlreader php86-xmlwriter php86-pdo_mysql \
   php86 php86-fpm php86-phar php86-fileinfo php86-tokenizer php86-dom \
@@ -25,6 +34,12 @@ RUN \
   php86-pecl-redis php86-pecl-memcached php86-mysqli php86-mysqlnd php86-pecl-xdebug \
   php86-curl curl libcurl php86-ctype php86-zip \
   php86-pdo_sqlite mysql-client postgresql-client gnu-libiconv \
+  && simulate="$(apk add --no-cache --simulate "$@" 2>&1 || true)" \
+  && if printf '%s\n' "$simulate" | grep -q 'so:libxml2\.so\.2'; then \
+       echo "@v325 https://dl-cdn.alpinelinux.org/alpine/v3.25/main" >> /etc/apk/repositories; \
+       apk add --no-cache "libxml2@v325" "libxslt@v325"; \
+     fi \
+  && apk add "$@" \
   && ln -s /usr/bin/php86 /usr/local/bin/php \
   && rm -f /etc/nginx/http.d/* \
   && echo "$PHP_REPO" >> /etc/apk/repositories

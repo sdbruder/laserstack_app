@@ -118,6 +118,15 @@ Notes:
   exits non-zero because one series (usually 8.6 on edge) was skipped, the
   production images of the other series still publish. Before PR #32
   (2026-12-17) a single failed dev series skipped the whole production step.
+- Both `8.6/Dockerfile` and `prod/Dockerfile` have a temporary fallback for
+  Alpine's lagging aarch64 edge repository: they simulate the `apk add` first,
+  and if the error names `so:libxml2.so.2`, they install `libxml2@v325` and
+  `libxslt@v325` from the official Alpine `v3.25/main` repository before the
+  real install. That gives the old arm64 `php86-8.6.0-r0` the libxml2 2.13 /
+  libxslt 1.1.43 pair it was built against. On x86_64 (and on aarch64 once
+  Alpine publishes the rebuild) the simulation succeeds, no repo line is added
+  and no pin is installed. `prod/lib.sh` also starts its package scan at the
+  `set -- --repository=` line so it picks up the 8.6 list.
 - Renovate never bumps `FROM alpine:` for the older directories; the rule is
   "the newest Alpine release that still packages that series". PHP 8.6 runs on
   `alpine:edge` with `php86` from
@@ -188,10 +197,15 @@ Notes on the table:
   cannot receive the fix from v3.22.
 - `8.6` is on `alpine:edge`, `edge/testing`. On 2026-12-17 `php86` differs
   between architectures: aarch64 is `8.6.0-r0` (built against
-  `so:libxml2.so.2`) while x86_64 is `8.6.0-r1` (the 2026-12-14 rebuild against
-  libxml2 2.15.4). `edge` main now has `libxml2 2.15.4-r0`; the arm64 leg cannot
-  resolve `php86-8.6.0-r0`'s `so:libxml2.so.2`, so the 8.6 build fails on arm64
-  until Alpine publishes the arm64 rebuild. The other seven series still build.
+  `so:libxml2.so.2` + old libxslt) while x86_64 is `8.6.0-r1` (the 2026-12-14
+  rebuild against libxml2 2.15.4). `edge` main carries `libxml2 2.15.4-r0`
+  (`so:libxml2.so.16`) and `libxslt 1.1.45-r0`. Without the fallback the arm64
+  leg cannot resolve `php86-8.6.0-r0`'s `so:libxml2.so.2`; with it the arm64
+  8.6 dev and prod images now build and pass smoke tests using
+  `libxml2-2.13.9-r5` and `libxslt-1.1.43-r4` from `@v325` (v3.25/main), while
+  x86_64 continues to use edge's `libxml2 2.15.4` + `libxslt 1.1.45`. The image
+  on arm64 will switch back to edge's newer libs by itself when Alpine
+  publishes its aarch64 php86 rebuild; rebuild 8.6 then to pick it up.
 - Only `8.2`–`8.6` are upstream-supported PHP branches today. `7.4`, `8.0` and
   `8.1` are EOL and frozen at 7.4.33/8.0.30/8.1.34; do not expect Alpine to
   patch them.
@@ -212,8 +226,13 @@ Notes on the table:
   not republished and remains on the 2026-12-14 build.
 - Before this dispatch, the 2026-12-17 01:50 nightly had left dev `8.6` on
   2026-12-14 09:37 UTC and every `app-prod` tag on 2026-12-14 09:50–09:54 UTC.
-- The 8.6 failure is specific to `alpine:edge`/`edge/testing`; the other seven
-  series now have both dev and prod images built 2026-12-17.
+- The 8.6 build failure was specific to `alpine:edge`/`edge/testing`; the
+  fallback described above fixes it. Local arm64 verification on 2026-12-17:
+  `docker build ./8.6` + `./smoke.sh` and `./prod/build.sh 8.6` +
+  `./prod/smoke.sh` both pass (php 8.6.0, 27 extensions, prod 96 MB).
+- Docker Hub still has `8.6` from 2026-12-14 until the next successful
+  workflow_dispatch/nightly; the other seven series have dev and prod images
+  from 2026-12-17.
 
 ### Recent PHP/Alpine fix history
 

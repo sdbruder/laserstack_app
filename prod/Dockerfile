@@ -50,12 +50,26 @@ LABEL \
 # The runtime: the PHP packages of the series, nginx, runit, and the two
 # programs an application shells out to. Not installed, on purpose: the database
 # clients, git, node, npm, yarn, sudo, vim, less, composer, phpunit and xdebug.
+#
+# Only 8.6 travels the PHP_REPO path (edge/testing). When Alpine's aarch64
+# php86 package still targets libxml2 2.13 while edge/main has 2.15, simulate
+# first and install the v3.25 libxml2/libxslt pair the package was built
+# against; once Alpine publishes the aarch64 rebuild the simulation succeeds
+# and the pin is skipped. 8.6/Dockerfile explains the state.
 RUN set -eu; \
     { test -n "${PHP_PACKAGES}" || { echo "prod: PHP_PACKAGES is empty, build through prod/build.sh" >&2; exit 1; }; } \
     && { test "${PHP_MAX_CHILDREN}" -ge 8 || { echo "prod: PHP_MAX_CHILDREN must be at least 8" >&2; exit 1; }; } \
     && set -- ${PHP_PACKAGES}; \
     if [ -n "${PHP_REPO}" ]; then set -- --repository="${PHP_REPO}" "$@"; fi; \
-    apk add --no-cache "$@" nginx runit curl bash gnu-libiconv
+    set -- "$@" nginx runit curl bash gnu-libiconv; \
+    if [ -n "${PHP_REPO}" ]; then \
+      simulate="$(apk add --no-cache --simulate "$@" 2>&1 || true)"; \
+      if printf '%s\n' "$simulate" | grep -q 'so:libxml2\.so\.2'; then \
+        echo "@v325 https://dl-cdn.alpinelinux.org/alpine/v3.25/main" >> /etc/apk/repositories; \
+        apk add --no-cache "libxml2@v325" "libxslt@v325"; \
+      fi; \
+    fi; \
+    apk add --no-cache "$@"
 
 # The container runs as one unprivileged user: nginx cannot bind 80, so it
 # listens on 8080, and php-fpm runs its workers as the same uid.
