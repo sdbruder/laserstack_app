@@ -130,9 +130,10 @@ Notes:
   **Removal condition:** remove the fallback from both Dockerfiles once Alpine's
   `edge/testing/aarch64` `php86` packages no longer depend on
   `so:libxml2.so.2` (check `pkgver` and the `php86-*` `D:` lines in the aarch64
-  APKINDEX; the current watcher prints `CAN-REMOVE-FALLBACK`). Then rebuild
-  8.6 so the images pick up edge's libxml2/libxslt; the fallback is dormant
-  until then, but leave it no longer than necessary.
+  APKINDEX). `.github/workflows/php-alpine-watch.yml` checks this every 30
+  minutes and opens the issue *Remove 8.6 libxml2/libxslt fallback* when it is
+  true. Then rebuild 8.6 so the images pick up edge's libxml2/libxslt; the
+  fallback is dormant until then, but leave it no longer than necessary.
 - Renovate never bumps `FROM alpine:` for the older directories; the rule is
   "the newest Alpine release that still packages that series". PHP 8.6 runs on
   `alpine:edge` with `php86` from
@@ -179,7 +180,31 @@ Notes:
 5. Update the README snapshot table and `CHANGELOG.md` when patch versions
    move (same edits as the `laserstack-version-drift-refresh` procedure).
 
-## 4. Current state (2026-12-17 ~12:40 UTC)
+### Monitoring automation
+
+`.github/workflows/php-alpine-watch.yml` is the durable monitor; it runs on
+GitHub Actions every 30 minutes (`7,37 * * * *`) and on `workflow_dispatch`,
+with `contents: read`, `issues: write` and `actions: write`. Its script
+`.github/scripts/php-alpine-watch.sh`:
+
+- downloads the official APKINDEX for `v3.22/community` (`php82`),
+  `v3.25/community` (`php83`, `php84`, `php85`) and `edge/testing` (`php86`) on
+  both `aarch64` and `x86_64`;
+- compares the normalized PHP versions with the `README.md` snapshot. When a
+  series is newer on both architectures, it opens or updates the issue
+  **PHP Alpine package drift** (with a hidden `<!-- php-drift: … -->` marker),
+  dispatches `nightly-publish.yml --ref master` once for each distinct marker,
+  and does not dispatch again while the issue and marker are unchanged. When
+  Alpine matches `README.md` again it closes the issue;
+- checks the `php86-*` `D:` lines in `edge/testing/aarch64`. When no package
+  depends on `so:libxml2.so.2`, it opens the issue **Remove 8.6
+  libxml2/libxslt fallback**; once the fallback is gone from the Dockerfiles it
+  closes that issue.
+
+The workflow uses the repository `GITHUB_TOKEN`; do not replace it with
+ad-hoc local loops for long-term monitoring.
+
+## 4. Current state (2026-12-17 ~13:30 UTC)
 
 ### Series we publish
 
@@ -236,9 +261,15 @@ Notes on the table:
   fallback described above fixes it. Local arm64 verification on 2026-12-17:
   `docker build ./8.6` + `./smoke.sh` and `./prod/build.sh 8.6` +
   `./prod/smoke.sh` both pass (php 8.6.0, 27 extensions, prod 96 MB).
-- Docker Hub still has `8.6` from 2026-12-14 until the next successful
-  workflow_dispatch/nightly; the other seven series have dev and prod images
-  from 2026-12-17.
+- `workflow_dispatch` run `50060989375` finished green in 16m9s: the dev step
+  and the production step both completed on the `b05e5ca` fix, publishing
+  8.6 (and all other series) on both architectures. `laserstack/app:8.6` was
+  pushed at 2026-12-17 13:14:34 UTC and `laserstack/app-prod:8.6` at 13:25:01
+  UTC. The PHP package stays 8.6.0; only the temporary libxml2/libxslt pair on
+  the arm64 leg comes from v3.25.
+- Remote monitoring is `.github/workflows/php-alpine-watch.yml` (see
+  *Monitoring automation* above); local ad-hoc watchers are retired once the
+  workflow is merged and verified.
 
 ### Recent PHP/Alpine fix history
 
