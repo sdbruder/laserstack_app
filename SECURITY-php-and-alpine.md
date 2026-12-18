@@ -255,7 +255,8 @@ Notes on the table:
   (2026-11-19) or `8.2.37` (2026-12-17). The last v3.22 `php82` commit is
   2026-10-22 (`security upgrade to 8.2.35`); `master/testing/php82` had
   `8.2.36`. Watch whether v3.22 gets today's release at all; if it does not,
-  the 8.2 image cannot receive the fix from v3.22.
+  the 8.2 image cannot receive the fix from v3.22. See *8.2 contingency*
+  below.
 - `8.6` is on `alpine:edge`, `edge/testing`. On 2026-12-17 `php86` differs
   between architectures: aarch64 is `8.6.0-r0` (built against
   `so:libxml2.so.2` + old libxslt) while x86_64 is `8.6.0-r1` (the 2026-12-14
@@ -325,6 +326,38 @@ Notes on the table:
   during the 2026-12-17 release window because GitHub schedule runs are late;
   it continues across piecemeal series updates and exits after all five series
   match `README.md` (or manually).
+
+### 8.2 contingency (2026-12-18)
+
+`v3.22/community` `php82` has not moved since 2026-10-22 (`8.2.35-r0`):
+no `8.2.36` or `8.2.37` commit, no open aports MR/issue for `php82`, while
+the `v3.22-stable` branch itself is active (busybox/valkey commits on
+2026-12-16/17). PHP 8.2 security support ends 2026-12-31. **Decision
+trigger:** if `v3.22` has not published `php82 8.2.37-r0` on both
+architectures by **2026-12-24**, choose a contingency before EOL.
+
+Options checked against official APKINDEX/APKBUILD on 2026-12-18:
+
+- No newer stable branch carries `php82`: `v3.23`, `v3.24` and `v3.25`
+  have no `php82` package (`master/testing/php82` and `edge/testing` only).
+- `edge/testing` has `php82 8.2.37-r0` on x86_64 (all packages the dev
+  image needs; `php82-json` is virtual, provided by `php82-common`) and
+  `8.2.36-r0` on aarch64 (needs `so:libxml2.so.2`; edge/main has 2.15.4).
+- Simulated `alpine:3.22` + `--repository=edge/testing`: aarch64 resolves
+  `8.2.36-r0` against v3.22 libs; x86_64 fails because `php82-8.2.37-r0`
+  and `php82-fpm-8.2.37-r0` need `so:libxml2.so.16` (edge/main 2.15.4),
+  which v3.22 libxml2 2.13.9 (so.2) does not provide.
+- Simulated `alpine:edge` + `--repository=edge/testing` full PHP package
+  list: x86_64 resolves `8.2.37-r0`; aarch64 hits the same
+  `so:libxml2.so.2` mismatch as 8.6 and would need the simulation-gated
+  v3.25 libxml2/libxslt pin plus `ARG PHP_REPO` handling in `8.2/Dockerfile`.
+  An edge base is rolling and Alpine can drop `php82` after EOL; record a
+  removal note if used.
+- Backport option: build `8.2.37` against v3.22 libs from the upstream
+  tarball/APKBUILD; no v3.22 `php82` bump exists and the maintenance cost
+  is high for a two-week EOL window.
+- If no safe build path exists before EOL, stop publishing 8.2 rather than
+  present `8.2.35` as current.
 
 ### Recent PHP/Alpine fix history
 
