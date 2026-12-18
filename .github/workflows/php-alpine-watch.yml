@@ -3,7 +3,8 @@ name: php alpine watch
 # Watches the official Alpine APKINDEX feeds for PHP package moves and for the
 # end of the 8.6 libxml2/libxslt fallback. It opens (or updates) GitHub issues
 # and dispatches nightly-publish.yml when Alpine has a newer PHP patch on both
-# architectures. Scheduled every 30 minutes; workflow_dispatch runs it by hand.
+# architectures. Cron is every 30 minutes, but GitHub Actions schedule starts
+# can be delayed by hours; workflow_dispatch runs it immediately by hand.
 
 on:
   schedule:

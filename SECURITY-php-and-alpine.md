@@ -182,10 +182,9 @@ Notes:
 
 ### Monitoring automation
 
-`.github/workflows/php-alpine-watch.yml` is the durable monitor; it runs on
-GitHub Actions every 30 minutes (`7,37 * * * *`) and on `workflow_dispatch`,
-with `contents: read`, `issues: write` and `actions: write`. Its script
-`.github/scripts/php-alpine-watch.sh`:
+`.github/workflows/php-alpine-watch.yml` is the remote monitor; its cron is
+`7,37 * * * *` plus `workflow_dispatch`, with `contents: read`, `issues:
+write` and `actions: write`. Its script `.github/scripts/php-alpine-watch.sh`:
 
 - downloads the official APKINDEX for `v3.22/community` (`php82`),
   `v3.25/community` (`php83`, `php84`, `php85`) and `edge/testing` (`php86`) on
@@ -202,17 +201,24 @@ with `contents: read`, `issues: write` and `actions: write`. Its script
   closes that issue.
 
 The workflow uses the repository `GITHUB_TOKEN`; do not replace it with
-ad-hoc local loops for long-term monitoring. GitHub schedule events can start
-late (nightly scheduled runs in this repo have started 4–8 h after their cron
-time; the `13:37` and `14:07` watcher slots had not started by 14:18 UTC). For
-the 2026-12-17 release window a local supervised service
+ad-hoc local loops for long-term monitoring. **GitHub Actions schedule starts
+are heavily delayed in this repo:** from 2026-12-17 13:30 UTC through
+2026-12-18 14:53 UTC the workflow had one manual run and five scheduled runs
+(18:36, 22:27, 01:40, 07:59, 14:52 UTC) — gaps of 3–7 hours, not 30 minutes.
+The scheduled workflow remains the outside-the-Mac monitor, but do not rely on
+its cron for prompt reaction during an active release window; use
+`workflow_dispatch` or a local poll when minutes matter. True minute-level
+outside-the-Mac monitoring needs an external timer (for example a systemd
+timer on cax21) calling `workflow_dispatch` or opening the issue.
+
+For the 2026-12-17 release window a local supervised service
 (`php-sec-retry` running `/tmp/laserstack-php-retry.sh`) polls every 2 minutes.
 It stays active across piecemeal Alpine updates (the watcher deduplicates
 re-dispatches per drift marker) and exits only after a dispatch and all five
-series match `README.md`, or when stopped manually; it is not a durable
-replacement for the GitHub workflow.
+series match `README.md`, or when stopped manually; it dies when the notebook
+closes and is not a durable replacement for the GitHub workflow.
 
-## 4. Current state (2026-12-18 ~05:24 UTC)
+## 4. Current state (2026-12-18 ~14:55 UTC)
 
 ### Series we publish
 
