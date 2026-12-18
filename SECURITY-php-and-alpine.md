@@ -218,7 +218,7 @@ re-dispatches per drift marker) and exits only after a dispatch and all five
 series match `README.md`, or when stopped manually; it dies when the notebook
 closes and is not a durable replacement for the GitHub workflow.
 
-## 4. Current state (2026-12-18 ~14:55 UTC)
+## 4. Current state (2026-12-18 ~21:55 UTC)
 
 ### Series we publish
 
@@ -338,17 +338,27 @@ Notes on the table:
 `v3.22/community` `php82` has not moved since 2026-10-22 (`8.2.35-r0`):
 no `8.2.36` or `8.2.37` commit, no open aports MR/issue for `php82`, while
 the `v3.22-stable` branch itself is active (busybox/valkey commits on
-2026-12-16/17). PHP 8.2 security support ends 2026-12-31. **Decision
-trigger:** if `v3.22` has not published `php82 8.2.37-r0` on both
-architectures by **2026-12-24**, choose a contingency before EOL.
+2026-12-16/17). PHP 8.2 security support ends 2026-12-31.
+
+**Deadline (set 2026-12-18): 2026-12-24 00:00 UTC.** If
+`v3.22/community` has not published `php82 8.2.37-r0` on both architectures
+by then, switch `8.2` to `alpine:edge` with
+`ARG PHP_REPO=https://dl-cdn.alpinelinux.org/alpine/edge/testing` as the
+stopgap, apply the same simulation-gated v3.25 libxml2/libxslt fallback as
+8.6 for aarch64, rebuild/publish, update README/CHANGELOG, and record the
+removal note. If `v3.22` publishes first, stay on 3.22 and close the deadline
+issue. Tracked in issue #44.
 
 Options checked against official APKINDEX/APKBUILD on 2026-12-18:
 
 - No newer stable branch carries `php82`: `v3.23`, `v3.24` and `v3.25`
   have no `php82` package (`master/testing/php82` and `edge/testing` only).
 - `edge/testing` has `php82 8.2.37-r0` on x86_64 (all packages the dev
-  image needs; `php82-json` is virtual, provided by `php82-common`) and
-  `8.2.36-r0` on aarch64 (needs `so:libxml2.so.2`; edge/main has 2.15.4).
+  image needs; `php82-json` is virtual, provided by `php82-common`; APKINDEX
+  2026-12-18 20:56 UTC, from master commit `48d5f4df0dd8`) and `8.2.36-r0`
+  on aarch64 (index 2026-12-11; needs `so:libxml2.so.2`; edge/main has
+  2.15.4). Note `48d5f4df0dd8` is `master`/`testing/php82`, not
+  `3.22-stable`.
 - Simulated `alpine:3.22` + `--repository=edge/testing`: aarch64 resolves
   `8.2.36-r0` against v3.22 libs; x86_64 fails because `php82-8.2.37-r0`
   and `php82-fpm-8.2.37-r0` need `so:libxml2.so.16` (edge/main 2.15.4),
