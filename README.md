@@ -20,6 +20,12 @@ package from the repository that has it.
 | `8.5`     | 3.25   | 8.5.13 | current stable                    |
 | `8.6`     | edge   | 8.6.0  | released, not `latest`            |
 
+> **Security note (2026-12-18):** `8.2` still ships PHP 8.2.35. Alpine
+> `v3.22/community` has not published PHP 8.2.37, so the image is missing the
+> 8.2.37 security fixes, including critical ones. If `v3.22` has not published
+> `8.2.37-r0` on both architectures by 2026-12-24 00:00 UTC, `8.2` switches to
+> `alpine:edge` + `edge/testing`; see `SECURITY-php-and-alpine.md`.
+
 The JavaScript toolchain — `node`, `npm` and `yarn` — comes from the Alpine
 release of the directory, as do `nginx`, `git` and `supervisor`. `7.4` and `8.0`
 therefore carry node 16, the same age as their PHP series. That is deliberate: a
