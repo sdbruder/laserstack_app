@@ -212,7 +212,7 @@ re-dispatches per drift marker) and exits only after a dispatch and all five
 series match `README.md`, or when stopped manually; it is not a durable
 replacement for the GitHub workflow.
 
-## 4. Current state (2026-12-17 ~22:35 UTC)
+## 4. Current state (2026-12-18 ~02:43 UTC)
 
 ### Series we publish
 
@@ -222,7 +222,7 @@ replacement for the GitHub workflow.
 | `8.0` | `alpine:3.16` | v3.16 | `php8`, community | `8.0.30-r0` / `8.0.30-r0` | `8.0.30` | eol, 2023-11-26 |
 | `8.1` | `alpine:3.19` | v3.19 | `php81`, community | `8.1.34-r0` / `8.1.34-r0` | `8.1.34` | eol, 2025-12-31 |
 | `8.2` | `alpine:3.22` | v3.22 | `php82`, community | `8.2.35-r0` / `8.2.35-r0` | `8.2.37` | security, 2026-12-31 |
-| `8.3` | `alpine:3.25` | v3.25 | `php83`, community | `8.3.37-r0` / `8.3.37-r0` | `8.3.38` | security, 2027-12-31 |
+| `8.3` | `alpine:3.25` | v3.25 | `php83`, community | `8.3.37-r0` / `8.3.38-r0` | `8.3.38` | security, 2027-12-31 |
 | `8.4` | `alpine:3.25` | v3.25 | `php84`, community | `8.4.28-r0` / `8.4.29-r0` | `8.4.29` | stable, security end 2028-12-31 |
 | `8.5` | `alpine:3.25` | v3.25 | `php85`, community | `8.5.13-r0` / `8.5.14-r0` | `8.5.14` | stable, security end 2029-12-31 |
 | `8.6` | `alpine:edge` | edge | `php86`, **testing** (`ARG PHP_REPO`) | `8.6.0-r0` / `8.6.0-r1` | `8.6.1` | stable, security end 2030-12-31 |
@@ -244,6 +244,11 @@ Notes on the table:
   22:35 UTC neither architecture's APKINDEX carried 8.6.1 yet. The local poll
   alerts on any x86-only mismatch so an extra manual dispatch can pick it up
   before aarch64 catches up.
+- `8.3` is partially published: Alpine x86_64 has `8.3.38-r0` (v3.25 index
+  02:21 UTC); aarch64 remains `8.3.37-r0`. Manual run `50208903628` pushed
+  `8.3.38`/`8.3` with **amd64 `php83-8.3.38-r0`** and **arm64
+  `php83-8.3.37-r0`**. The README snapshot stays at `8.3.37` for the same
+  reason.
 - `8.2` is behind upstream: Alpine v3.22 has not shipped `8.2.36`
   (2026-11-19) or `8.2.37` (2026-12-17). The last v3.22 `php82` commit is
   2026-10-22 (`security upgrade to 8.2.35`); `master/testing/php82` had
@@ -301,6 +306,12 @@ Notes on the table:
   tags pushed 22:20 UTC, prod 8.4 tags 22:31 UTC. Verified `laserstack/app:8.4`
   and `laserstack/app-prod:8.4`: linux/amd64 `php84-8.4.29-r0`, linux/arm64
   `php84-8.4.28-r0`. 8.5 rebuilt with the same arch split; 8.6 still 8.6.0.
+- `workflow_dispatch` run `50208903628` (2026-12-18 02:22–02:42 UTC, commit
+  `423741a`) finished green after x86_64 `php83 8.3.38-r0` appeared: dev 8.3
+  tags pushed 02:30 UTC, prod 8.3 tags 02:40 UTC. Verified `laserstack/app:8.3`
+  and `laserstack/app-prod:8.3`: linux/amd64 `php83-8.3.38-r0`, linux/arm64
+  `php83-8.3.37-r0`. 8.4/8.5 kept amd64 8.4.29/8.5.14 and arm64 old; 8.6
+  still 8.6.0.
 - Remote monitoring is `.github/workflows/php-alpine-watch.yml` (see
   *Monitoring automation* above). A local 2-minute retry service is active
   during the 2026-12-17 release window because GitHub schedule runs are late;
@@ -315,7 +326,7 @@ Notes on the table:
 | 2026-11-18 | nginx advisories (see `SECURITY-2026-11-nginx-http2-rce.md`); Alpine published nginx 1.30.7 on 2026-11-19. | Not PHP, but same "check both arches" trap: 8.2 arm64 received nginx `r7` then `r8` only after a second dispatch. |
 | 2026-11-19 | PHP 8.2.36, 8.3.37, 8.4.28, 8.5.13 security releases; PHP 8.6.0 initial release. | v3.25 `php83`/`php84`/`php85` bumped 2026-11-19 19:45–19:49 UTC; `master/testing/php86` 8.6.0 and `master/testing/php82` 8.2.36; **v3.22 `php82` stayed at 8.2.35** (no 8.2.36 commit). |
 | 2026-12-16 18:54 UTC | PHP security team announces an upcoming **critical** security release for 2026-12-17 14:00–14:30 UTC, covering all supported branches 8.2–8.6; highest severity CRITICAL; critical issues require non-default configuration or uncommon setups. CVEs and fixed versions not yet public at the time of writing. | Watch the five branch/package pairs in the procedure above, both architectures each. |
-| 2026-12-17 14:00 UTC | PHP 8.2.37, 8.3.38, 8.4.29, 8.5.14 and 8.6.1 security releases published; 15 PHP repo advisories (5 critical, 3 high, 7 medium), published 14:13 UTC. Tarballs and release index updated by 14:16 UTC. | At 14:18 UTC Alpine APKINDEX and aports APKBUILD were still unchanged on both architectures: `php82 8.2.35`, `php83 8.3.37`, `php84 8.4.28`, `php85 8.5.13`, `php86 8.6.0-r0/r1`. At 21:32 UTC x86_64 v3.25 index picked up `php85 8.5.14-r0`; aarch64 stayed on `8.5.13-r0`. Manual dispatch `50165915806` published 8.5 dev/prod images with amd64 8.5.14 and arm64 8.5.13; aarch64 rebuild still pending. At 22:12 UTC x86_64 index picked up `php84 8.4.29-r0`; manual dispatch `50170705145` published 8.4 dev/prod images with amd64 8.4.29 and arm64 8.4.28; aarch64 rebuild pending. |
+| 2026-12-17 14:00 UTC | PHP 8.2.37, 8.3.38, 8.4.29, 8.5.14 and 8.6.1 security releases published; 15 PHP repo advisories (5 critical, 3 high, 7 medium), published 14:13 UTC. Tarballs and release index updated by 14:16 UTC. | At 14:18 UTC Alpine APKINDEX and aports APKBUILD were still unchanged on both architectures: `php82 8.2.35`, `php83 8.3.37`, `php84 8.4.28`, `php85 8.5.13`, `php86 8.6.0-r0/r1`. At 21:32 UTC x86_64 v3.25 index picked up `php85 8.5.14-r0`; aarch64 stayed on `8.5.13-r0`. Manual dispatch `50165915806` published 8.5 dev/prod images with amd64 8.5.14 and arm64 8.5.13; aarch64 rebuild still pending. At 22:12 UTC x86_64 index picked up `php84 8.4.29-r0`; manual dispatch `50170705145` published 8.4 dev/prod images with amd64 8.4.29 and arm64 8.4.28; aarch64 rebuild pending. At 02:21 UTC x86_64 index picked up `php83 8.3.38-r0`; manual dispatch `50208903628` published 8.3 dev/prod images with amd64 8.3.38 and arm64 8.3.37; aarch64 rebuild pending. |
 
 ### 2026-12-17 PHP security advisories
 
