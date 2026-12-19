@@ -375,6 +375,32 @@ Options checked against official APKINDEX/APKBUILD on 2026-12-18:
 - If no safe build path exists before EOL, stop publishing 8.2 rather than
   present `8.2.35` as current.
 
+### Plan B: source builds in GitHub Actions (2026-12-19)
+
+Use if Alpine still lacks a required binary package after the deadline (or
+aarch64 builders remain stalled): compile the missing package from Alpine
+aports source in GitHub Actions with `abuild` in a builder stage, installing
+only the generated APKs into the final image. Pin the aports commit and
+checksums; the builder needs ~40 `-dev` packages and produces the PHP runtime
+plus ~30 split subpackages (~27 used by the dev image). Keep all build
+dependencies out of the published image.
+
+**Split the GHA work into one job per env/version** (the default job timeout
+is 300 minutes) rather than one monolithic build:
+
+- Matrix one short-lived job per `(PHP series, architecture)` — and split by
+  dev/prod or by subpackage set if a single job still approaches 300 minutes.
+  A source compile under arm64 QEMU emulation is the slow leg; native x86_64
+  runners are faster.
+- Each matrix job runs `abuild` for that single version/arch and uploads the
+  generated `.apk` artifacts.
+- A final quick job downloads the artifacts for both architectures, builds
+  the dev/prod images (bounded by image assembly, not compilation), runs
+  smoke tests, and pushes/merges the multi-arch tags.
+
+This keeps each 300-minute job focused on one env/version; dev/prod publish
+still happens only after both-architecture packages are available.
+
 ### Recent PHP/Alpine fix history
 
 | Date | Upstream | Alpine packaging |
