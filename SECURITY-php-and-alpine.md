@@ -218,7 +218,7 @@ re-dispatches per drift marker) and exits only after a dispatch and all five
 series match `README.md`, or when stopped manually; it dies when the notebook
 closes and is not a durable replacement for the GitHub workflow.
 
-## 4. Current state (2026-12-18 ~21:55 UTC)
+## 4. Current state (2026-12-20 ~18:00 UTC)
 
 ### Series we publish
 
@@ -228,45 +228,36 @@ closes and is not a durable replacement for the GitHub workflow.
 | `8.0` | `alpine:3.16` | v3.16 | `php8`, community | `8.0.30-r0` / `8.0.30-r0` | `8.0.30` | eol, 2023-11-26 |
 | `8.1` | `alpine:3.19` | v3.19 | `php81`, community | `8.1.34-r0` / `8.1.34-r0` | `8.1.34` | eol, 2025-12-31 |
 | `8.2` | `alpine:3.22` | v3.22 | `php82`, community | `8.2.35-r0` / `8.2.35-r0` | `8.2.37` | security, 2026-12-31 |
-| `8.3` | `alpine:3.25` | v3.25 | `php83`, community | `8.3.37-r0` / `8.3.38-r0` | `8.3.38` | security, 2027-12-31 |
-| `8.4` | `alpine:3.25` | v3.25 | `php84`, community | `8.4.28-r0` / `8.4.29-r0` | `8.4.29` | stable, security end 2028-12-31 |
-| `8.5` | `alpine:3.25` | v3.25 | `php85`, community | `8.5.13-r0` / `8.5.14-r0` | `8.5.14` | stable, security end 2029-12-31 |
+| `8.3` | `alpine:3.25` | v3.25 | `php83`, community | `8.3.38-r0` / `8.3.38-r0` | `8.3.38` | security, 2027-12-31 |
+| `8.4` | `alpine:3.25` | v3.25 | `php84`, community | `8.4.29-r0` / `8.4.29-r0` | `8.4.29` | stable, security end 2028-12-31 |
+| `8.5` | `alpine:3.25` | v3.25 | `php85`, community | `8.5.14-r0` / `8.5.14-r0` | `8.5.14` | stable, security end 2029-12-31 |
 | `8.6` | `alpine:edge` | edge | `php86`, **testing** (`ARG PHP_REPO`) | `8.6.0-r0` / `8.6.1-r0` | `8.6.1` | stable, security end 2030-12-31 |
 
 Notes on the table:
 
-- `8.5` is partially published: Alpine x86_64 has `8.5.14-r0` (v3.25 index
-  21:32 UTC, aports `security upgrade to 8.5.14` 20:59 UTC); aarch64 is still
-  `8.5.13-r0`. Manual run `50165915806` pushed `8.5.14`/`8.5`/`latest` with
-  **amd64 `php85-8.5.14-r0`** and **arm64 `php85-8.5.13-r0`**. The README
-  snapshot stays at `8.5.13` so the watcher sees aarch64 catch up and
-  dispatches the next build; rebuild then to make both arches carry 8.5.14.
-- `8.4` is partially published: Alpine x86_64 has `8.4.29-r0` (v3.25 index
-  22:12 UTC; aports `security upgrade to 8.4.29` 21:42 UTC); aarch64 remains
-  `8.4.28-r0`. Manual run `50170705145` pushed `8.4.29`/`8.4` with **amd64
-  `php84-8.4.29-r0`** and **arm64 `php84-8.4.28-r0`**. The README snapshot
-  stays at `8.4.28` for the same reason as 8.5.
+- `8.3`, `8.4`, `8.5` are published on both architectures: aarch64 indexes
+  picked up `php83 8.3.38-r0`, `php84 8.4.29-r0` and `php85 8.5.14-r0` at
+  17:28 UTC on 2026-12-20; run `50657852407` (17:38–17:57 UTC, commit
+  `1d22877`) pushed `8.3.38`, `8.4.29`, `8.5.14` for dev at 17:42–17:45 UTC
+  and prod at 17:53–17:55 UTC. Both arches now match `README.md`; `latest` is
+  8.5 (`8.5.14` both arches). A duplicate run `50658059241` was cancelled
+  after fixing the drift-marker regex (PR #49).
 - `8.6` is partially published: Alpine `edge/testing` x86_64 has `8.6.1-r0`
-  (index 05:03 UTC); aarch64 remains `8.6.0-r0` and still needs the v3.25
-  libxml2/libxslt fallback. Manual run `50229475736` pushed `8.6.1`/`8.6` with
-  **amd64 `php86-8.6.1-r0` + libxml2 2.15.4-r0 + libxslt 1.1.45-r0** and
-  **arm64 `php86-8.6.0-r0` + pinned libxml2 2.13.9-r5 + libxslt 1.1.43-r4**.
-  The README snapshot stays at `8.6.0` for the same reason.
-- `8.3` is partially published: Alpine x86_64 has `8.3.38-r0` (v3.25 index
-  02:21 UTC); aarch64 remains `8.3.37-r0`. Manual run `50208903628` pushed
-  `8.3.38`/`8.3` with **amd64 `php83-8.3.38-r0`** and **arm64
-  `php83-8.3.37-r0`**. The README snapshot stays at `8.3.37` for the same
-  reason.
+  (index 2026-12-20 17:45 UTC); aarch64 remains `8.6.0-r0` and still needs
+  the v3.25 libxml2/libxslt fallback. Manual run `50229475736` pushed
+  `8.6.1`/`8.6` with **amd64 `php86-8.6.1-r0` + libxml2 2.15.4-r0 + libxslt
+  1.1.45-r0** and **arm64 `php86-8.6.0-r0` + pinned libxml2 2.13.9-r5 +
+  libxslt 1.1.43-r4**. The README snapshot stays at `8.6.0`; run
+  `50657852407` rebuilt the same 8.6 content.
 - `8.2` is behind upstream: Alpine v3.22 has not shipped `8.2.36`
   (2026-11-19) or `8.2.37` (2026-12-17). The last v3.22 `php82` commit is
-  2026-10-22 (`security upgrade to 8.2.35`); `master/testing/php82` had
-  `8.2.36`. Watch whether v3.22 gets today's release at all; if it does not,
-  the 8.2 image cannot receive the fix from v3.22. See *8.2 contingency*
-  below.
-- `8.6` is on `alpine:edge`, `edge/testing`. On 2026-12-17 `php86` differs
-  between architectures: aarch64 is `8.6.0-r0` (built against
-  `so:libxml2.so.2` + old libxslt) while x86_64 is `8.6.0-r1` (the 2026-12-14
-  rebuild against libxml2 2.15.4). `edge` main carries `libxml2 2.15.4-r0`
+  2026-10-22 (`security upgrade to 8.2.35`); `master/testing/php82` is
+  `8.2.37` on x86_64 and `8.2.36` on aarch64 (edge/testing). See *8.2
+  contingency* below.
+- `8.6` is on `alpine:edge`, `edge/testing`. `php86` differs between
+  architectures: aarch64 is `8.6.0-r0` (built against `so:libxml2.so.2` +
+  old libxslt) while x86_64 is `8.6.1-r0` (built against libxml2 2.15.4).
+  `edge` main carries `libxml2 2.15.4-r0`
   (`so:libxml2.so.16`) and `libxslt 1.1.45-r0`. Without the fallback the arm64
   leg cannot resolve `php86-8.6.0-r0`'s `so:libxml2.so.2`; with it the arm64
   8.6 dev and prod images now build and pass smoke tests using
@@ -327,6 +318,13 @@ Notes on the table:
   and `laserstack/app-prod:8.6`: linux/amd64 `php86-8.6.1-r0` with
   libxml2 2.15.4/libxslt 1.1.45; linux/arm64 `php86-8.6.0-r0` with pinned
   libxml2 2.13.9/libxslt 1.1.43. `latest` remains 8.5 (rebuilt same content).
+- Watcher-dispatched run `50657852407` (2026-12-20 17:38–17:57 UTC, commit
+  `1d22877`) finished green after aarch64 `8.3.38`, `8.4.29` and `8.5.14`
+  landed: dev tags updated 17:42–17:47 UTC and prod tags 17:53–17:55 UTC
+  (`8.3`, `8.4`, `8.5`, `8.6`, `latest`, `8.2.35`). This completed both
+  architectures for 8.3/8.4/8.5. The watcher opened drift issue #48 and
+  dispatched a duplicate run `50658059241`; cancelled after PR #49 fixed the
+  drift-marker regex. Issue #48 closed after README update.
 - Remote monitoring is `.github/workflows/php-alpine-watch.yml` (see
   *Monitoring automation* above). A local 2-minute retry service is active
   during the 2026-12-17 release window because GitHub schedule runs are late;

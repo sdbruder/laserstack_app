@@ -15,9 +15,9 @@ package from the repository that has it.
 | `8.0`     | 3.16   | 8.0.30 | end of life, final release        |
 | `8.1`     | 3.19   | 8.1.34 | end of life, final release        |
 | `8.2`     | 3.22   | 8.2.35 | security fixes only               |
-| `8.3`     | 3.25   | 8.3.37 | security fixes only               |
-| `8.4`     | 3.25   | 8.4.28 | bug and security fixes            |
-| `8.5`     | 3.25   | 8.5.13 | current stable                    |
+| `8.3`     | 3.25   | 8.3.38 | security fixes only               |
+| `8.4`     | 3.25   | 8.4.29 | bug and security fixes            |
+| `8.5`     | 3.25   | 8.5.14 | current stable                    |
 | `8.6`     | edge   | 8.6.0  | released, not `latest`            |
 
 > **Security note (2026-12-18):** `8.2` still ships PHP 8.2.35. Alpine
