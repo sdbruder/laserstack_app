@@ -156,7 +156,7 @@ if [ "$drift_count" -gt 0 ]; then
   old_marker=""
   if [ -n "$existing" ]; then
     old_body="$(gh issue view "$existing" --repo "$REPO" --json body --jq .body)"
-    old_marker="$(printf '%s\n' "$old_body" | grep -o '<!-- php-drift: [^>]* -->' | head -n1 || true)"
+    old_marker="$(printf '%s\n' "$old_body" | grep -o '<!-- php-drift: .* -->' | head -n1 || true)"
     new_marker="<!-- php-drift: ${drift_marker} -->"
     if [ "$old_marker" = "$new_marker" ]; then
       dispatch=0
