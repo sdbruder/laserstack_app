@@ -17,19 +17,19 @@ architectures.
 | `7.4`     | 3.15   | 7.4.33 | end of life, final release        |
 | `8.0`     | 3.16   | 8.0.30 | end of life, final release        |
 | `8.1`     | 3.19   | 8.1.34 | end of life, final release        |
-| `8.2`     | edge   | 8.2.36 | security fixes only (edge/testing stopgap) |
+| `8.2`     | edge   | 8.2.37 | security fixes only (edge/testing stopgap) |
 | `8.3`     | 3.25   | 8.3.38 | security fixes only               |
 | `8.4`     | 3.25   | 8.4.29 | bug and security fixes            |
 | `8.5`     | 3.25   | 8.5.14 | current stable                    |
-| `8.6`     | edge   | 8.6.0  | released, not `latest`            |
+| `8.6`     | edge   | 8.6.1  | released, not `latest`            |
 
-> **Security note (2026-12-21):** `8.2` now builds from `alpine:edge` +
-> `edge/testing` because `v3.22/community` has not published PHP 8.2.37 (it is
-> still on 8.2.35). x86_64 ships PHP **8.2.37**; aarch64 ships **8.2.36** until
-> Alpine's edge aarch64 index rebuilds, so aarch64 is still missing the
-> 8.2.37 fixes. The watcher still monitors `v3.22/community`; when it
-> publishes 8.2.37 on both architectures, `8.2` moves back to `alpine:3.22`.
-> See `SECURITY-php-and-alpine.md`.
+> **Security note (2026-12-21):** `8.2` builds from `alpine:edge` +
+> `edge/testing` because `v3.22/community` is still on PHP 8.2.35. Both
+> architectures now ship PHP **8.2.37**; the temporary libxml2/libxslt
+> fallback was removed after Alpine's aarch64 edge rebuild. The watcher still
+> monitors `v3.22/community` and emits `SWITCH_BACK_8_2` when `8.2.37` is
+> available there on both architectures; `8.2` then moves back to
+> `alpine:3.22` (issue #52). See `SECURITY-php-and-alpine.md`.
 
 The JavaScript toolchain — `node`, `npm` and `yarn` — comes from the Alpine
 release of the directory, as do `nginx`, `git` and `supervisor`. `7.4` and `8.0`

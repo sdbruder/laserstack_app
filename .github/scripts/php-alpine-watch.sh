@@ -95,6 +95,8 @@ drift_count=0
 php86_ver_a=""
 php86_ver_x=""
 php86_old_a=""
+v322_82_a=""
+v322_82_x=""
 
 # series branch repo package
 for spec in \
@@ -130,6 +132,10 @@ do
   fi
   va="$(norm "$raw_a")"
   vx="$(norm "$raw_x")"
+  if [ "$series" = "8.2" ]; then
+    v322_82_a="$raw_a"
+    v322_82_x="$raw_x"
+  fi
   if [ "$va" != "$vx" ]; then
     log "$series: architectures differ, aarch64=$raw_a x86_64=$raw_x; waiting"
     continue
@@ -147,6 +153,12 @@ do
   drift_rows="$drift_rows"$'\n'"| \`$series\` | $base | $va |"
   drift_marker="$drift_marker$series:$base->$va;"
 done
+
+if [ -n "$v322_82_a" ] && [ "$(norm "$v322_82_a")" = "$(norm "$v322_82_x")" ]; then
+  if [ "$(printf '%s\n%s\n' 8.2.37 "$(norm "$v322_82_a")" | sort -V | tail -n1)" = "$(norm "$v322_82_a")" ]; then
+    log "SWITCH_BACK_8_2: v3.22/community php82 ${v322_82_a} on both architectures; ready to move 8.2 back from edge/testing"
+  fi
+fi
 
 # --- PHP Alpine package drift -------------------------------------------------
 
