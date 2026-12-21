@@ -199,6 +199,10 @@ write` and `actions: write`. Its script `.github/scripts/php-alpine-watch.sh`:
   depends on `so:libxml2.so.2`, it opens the issue **Remove 8.6
   libxml2/libxslt fallback**; once the fallback is gone from the Dockerfiles it
   closes that issue.
+- checks `v3.22/community` `php82` on both architectures and, when it reaches
+  `8.2.37-r0` on both, logs `SWITCH_BACK_8_2` and opens the issue **PHP 8.2
+  ready to switch back to v3.22** (closes it if the condition clears). This
+  gives a GitHub issue notification even when the local Mac is off.
 
 The workflow uses the repository `GITHUB_TOKEN`; do not replace it with
 ad-hoc local loops for long-term monitoring. **GitHub Actions schedule starts
@@ -211,12 +215,15 @@ its cron for prompt reaction during an active release window; use
 outside-the-Mac monitoring needs an external timer (for example a systemd
 timer on cax21) calling `workflow_dispatch` or opening the issue.
 
-For the 2026-12-17 release window a local supervised service
+For the release window a local supervised service
 (`php-sec-retry` running `/tmp/laserstack-php-retry.sh`) polls every 2 minutes.
 It stays active across piecemeal Alpine updates (the watcher deduplicates
 re-dispatches per drift marker) and exits only after a dispatch and all five
-series match `README.md`, or when stopped manually; it dies when the notebook
-closes and is not a durable replacement for the GitHub workflow.
+series match `README.md`, or when stopped manually. It runs under the omp
+worker daemon (`__omp_worker_daemon`, PPID 1), so closing this omp session does
+not stop it, but it is local to this Mac: notebook sleep pauses its polls and
+reboot/logout/process cleanup stops it. The GitHub Actions workflow is the
+durable outside-the-Mac monitor.
 
 ## 4. Current state (2026-12-21 ~17:05 UTC)
 
@@ -346,9 +353,10 @@ still `8.2.35-r0`. Alpine's aarch64 edge index rebuilt at 16:11 UTC on
 2026-12-21, so both architectures resolve `php82-8.2.37-r0`; run
 `50849099711` published both; the fallback was removed in PR #54. README
 snapshot is `8.2.37`. We still monitor `v3.22/community`; watcher emits
-`SWITCH_BACK_8_2` when it publishes `8.2.37-r0` on both architectures, then
-switch 8.2 back to `alpine:3.22` and remove the edge/testing stopgap.
-Tracked in issue #52. Historical analysis below:
+`SWITCH_BACK_8_2` and opens **PHP 8.2 ready to switch back to v3.22** when it
+publishes `8.2.37-r0` on both architectures, then switch 8.2 back to
+`alpine:3.22` and remove the edge/testing stopgap. Tracked in issue #52.
+Historical analysis below:
 
 `v3.22/community` `php82` has not moved since 2026-10-22 (`8.2.35-r0`):
 no `8.2.36` or `8.2.37` commit, no open aports MR/issue for `php82`, while
