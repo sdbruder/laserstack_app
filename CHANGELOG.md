@@ -10,6 +10,31 @@ introduced, a layer added or removed. Each entry carries the versions the images
 had at the moment of the entry, so the history keeps the numbers without a file
 that goes stale the next morning.
 
+## 2026-12-21
+
+### 8.2 moves to alpine:edge + edge/testing
+
+`8.2` now builds from `alpine:edge` and takes `php82` from `edge/testing`.
+Alpine's `v3.22/community` has not published PHP 8.2.36 or 8.2.37 (last
+php82 commit 2026-10-22; still 8.2.35), while PHP 8.2 reaches end of
+security support on 31 December 2026. `edge/testing` has `php82 8.2.37-r0`
+on x86_64 and `8.2.36-r0` on aarch64; the aarch64 edge index predates
+edge's libxml2 2.15 rebuild, so the same simulation-gated v3.25
+libxml2/libxslt pin as 8.6 applies there (`libxml2-2.13.9-r5`,
+`libxslt-1.1.43-r4`). x86_64 resolves `php82-8.2.37-r0`.
+
+This is temporary: the README snapshot keeps 8.2 at 8.2.36, so when
+`v3.22/community` publishes `8.2.37-r0` on both architectures the watcher
+flags drift and 8.2 moves back to `alpine:3.22` (issue #52). Renovate
+leaves the edge tag alone, as with 8.6.
+
+The local arm64 build of the merged tree passed dev and prod smoke tests;
+the table below is that dev image's own inventory.
+
+| dir | php | composer | phpunit | node | npm | yarn | nginx | git | supervisor | apk |
+| --- | --- | -------- | ------- | ---- | --- | ---- | ----- | --- | ---------- | --- |
+| `8.2` | 8.2.36 | 2.11.4 | 11.5.58 | 26.15.1 | 12.2.3 | 1.22.22 | 1.30.9 | 2.56.1 | 4.3.0 | 150 |
+
 ## 2026-12-10
 
 ### Production images, built from the Alpine release
