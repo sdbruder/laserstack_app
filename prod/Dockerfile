@@ -51,11 +51,11 @@ LABEL \
 # programs an application shells out to. Not installed, on purpose: the database
 # clients, git, node, npm, yarn, sudo, vim, less, composer, phpunit and xdebug.
 #
-# Only 8.6 travels the PHP_REPO path (edge/testing). When Alpine's aarch64
-# php86 package still targets libxml2 2.13 while edge/main has 2.15, simulate
-# first and install the v3.25 libxml2/libxslt pair the package was built
-# against; once Alpine publishes the aarch64 rebuild the simulation succeeds
-# and the pin is skipped. 8.6/Dockerfile explains the state.
+# 8.2 and 8.6 travel the PHP_REPO path (edge/testing). When Alpine's aarch64
+# package still targets libxml2 2.13 while edge/main has 2.15, simulate first
+# and install the v3.25 libxml2/libxslt pair the package was built against;
+# once Alpine publishes the aarch64 rebuild the simulation succeeds and the
+# pin is skipped. 8.2/Dockerfile and 8.6/Dockerfile explain the state.
 RUN set -eu; \
     { test -n "${PHP_PACKAGES}" || { echo "prod: PHP_PACKAGES is empty, build through prod/build.sh" >&2; exit 1; }; } \
     && { test "${PHP_MAX_CHILDREN}" -ge 8 || { echo "prod: PHP_MAX_CHILDREN must be at least 8" >&2; exit 1; }; } \

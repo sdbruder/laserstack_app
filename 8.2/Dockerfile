@@ -1,14 +1,28 @@
-FROM alpine:3.22
+# php82 moved to edge/testing on 2026-12-21: v3.22/community has not shipped
+# 8.2.37 (last update 2026-10-22). When v3.22/community publishes 8.2.37 on
+# both architectures, this directory moves back to alpine:3.22 and drops the
+# testing repository and ARG below.
+FROM alpine:edge
 #PHP php82
+
+# edge/testing carries php82; buildx.sh reads this value to resolve the patch
+# version
+ARG PHP_REPO="https://dl-cdn.alpinelinux.org/alpine/edge/testing"
 
 LABEL maintainer="Sergio Bruder"
 
 WORKDIR /var/www/html
 
+# Alpine's aarch64 edge repositories still carry php82-8.2.36-r0 built against
+# libxml2 2.13 (so:libxml2.so.2) while edge/main has libxml2 2.15.4
+# (so:libxml2.so.16). When the simulation sees that old dependency, install
+# the libxml2/libxslt pair the old package was built against from v3.25/main.
+# Once Alpine publishes the aarch64 rebuild the simulation succeeds and no pin
+# is installed.
 RUN \
   apk update \
   && apk upgrade \
-  && apk add \
+  && set -- --repository="$PHP_REPO" \
   php82-mbstring php82-opcache php82-iconv php82-intl php82-gd php82-session \
   php82-simplexml php82-xml php82-xmlreader php82-xmlwriter php82-pdo_mysql \
   php82 php82-fpm php82-phar php82-fileinfo php82-tokenizer php82-dom \
@@ -17,8 +31,15 @@ RUN \
   php82-pecl-redis php82-pecl-memcached php82-mysqli php82-mysqlnd php82-pecl-xdebug \
   php82-curl curl libcurl php82-ctype php82-zip php82-json \
   php82-pdo_sqlite mysql-client postgresql-client gnu-libiconv \
+  && simulate="$(apk add --no-cache --simulate "$@" 2>&1 || true)" \
+  && if printf '%s\n' "$simulate" | grep -q 'so:libxml2\.so\.2'; then \
+       echo "@v325 https://dl-cdn.alpinelinux.org/alpine/v3.25/main" >> /etc/apk/repositories; \
+       apk add --no-cache "libxml2@v325" "libxslt@v325"; \
+     fi \
+  && apk add "$@" \
   && ln -s /usr/bin/php82 /usr/local/bin/php \
-  && rm -f /etc/nginx/http.d/*
+  && rm -f /etc/nginx/http.d/* \
+  && echo "$PHP_REPO" >> /etc/apk/repositories
 
 # composer, pinned: a rebuild of this directory gives the same composer, and
 # renovate.json5 keeps the pin current. One version serves every series:

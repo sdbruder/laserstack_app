@@ -7,24 +7,29 @@ This is the app container image for [Laserstack](https://github.com/sdbruder/las
 Each directory builds one image. An image carries the newest PHP patch of its
 series and runs on the newest Alpine release that still packages that series;
 a series that no released branch carries yet runs on `edge`, and takes its
-package from the repository that has it.
+package from the repository that has it. `8.2` is a temporary exception: it
+runs on `edge` + `edge/testing` from 2026-12-21 because `v3.22/community` has
+not published PHP 8.2.37; it moves back when `v3.22` carries 8.2.37 on both
+architectures.
 
 | Directory | Alpine | PHP    | Series status                     |
 | --------- | ------ | ------ | --------------------------------- |
 | `7.4`     | 3.15   | 7.4.33 | end of life, final release        |
 | `8.0`     | 3.16   | 8.0.30 | end of life, final release        |
 | `8.1`     | 3.19   | 8.1.34 | end of life, final release        |
-| `8.2`     | 3.22   | 8.2.35 | security fixes only               |
+| `8.2`     | edge   | 8.2.36 | security fixes only (edge/testing stopgap) |
 | `8.3`     | 3.25   | 8.3.38 | security fixes only               |
 | `8.4`     | 3.25   | 8.4.29 | bug and security fixes            |
 | `8.5`     | 3.25   | 8.5.14 | current stable                    |
 | `8.6`     | edge   | 8.6.0  | released, not `latest`            |
 
-> **Security note (2026-12-18):** `8.2` still ships PHP 8.2.35. Alpine
-> `v3.22/community` has not published PHP 8.2.37, so the image is missing the
-> 8.2.37 security fixes, including critical ones. If `v3.22` has not published
-> `8.2.37-r0` on both architectures by 2026-12-24 00:00 UTC, `8.2` switches to
-> `alpine:edge` + `edge/testing`; see `SECURITY-php-and-alpine.md`.
+> **Security note (2026-12-21):** `8.2` now builds from `alpine:edge` +
+> `edge/testing` because `v3.22/community` has not published PHP 8.2.37 (it is
+> still on 8.2.35). x86_64 ships PHP **8.2.37**; aarch64 ships **8.2.36** until
+> Alpine's edge aarch64 index rebuilds, so aarch64 is still missing the
+> 8.2.37 fixes. The watcher still monitors `v3.22/community`; when it
+> publishes 8.2.37 on both architectures, `8.2` moves back to `alpine:3.22`.
+> See `SECURITY-php-and-alpine.md`.
 
 The JavaScript toolchain — `node`, `npm` and `yarn` — comes from the Alpine
 release of the directory, as do `nginx`, `git` and `supervisor`. `7.4` and `8.0`
@@ -222,7 +227,8 @@ the workflow behaves exactly like the scheduled run.
 Renovate never moves the `FROM alpine:` line of the other directories. The rule
 above, "the newest Alpine release that still packages that series", is not
 visible to Renovate: the Alpine that adds a release drops an older series, so
-`7.4` to `8.2` hold the last Alpine that carries their series.
+`7.4` to `8.1` hold the last Alpine that carries their series; `8.2` is the
+temporary edge/testing stopgap and `8.6` is edge-only.
 
 Three items stay hand-managed, on purpose:
 
