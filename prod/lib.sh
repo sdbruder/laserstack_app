@@ -24,9 +24,8 @@ prod_read_dev() {
 }
 
 # the php packages of a dev Dockerfile, minus xdebug, one per line.
-# 8.2 and 8.6 build their package list on a `set --` line so the same list can
-# feed the apk simulation before the install; the other Dockerfiles list them
-# after apk add.
+# 8.2 and 8.6 build their package list on a `set --` line so it takes the
+# repository flag; the other Dockerfiles list them after apk add.
 prod_php_packages() {
   local dockerfile="$PROD_REPO/$1/Dockerfile"
   awk '
