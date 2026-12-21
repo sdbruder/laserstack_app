@@ -218,7 +218,7 @@ re-dispatches per drift marker) and exits only after a dispatch and all five
 series match `README.md`, or when stopped manually; it dies when the notebook
 closes and is not a durable replacement for the GitHub workflow.
 
-## 4. Current state (2026-12-20 ~18:00 UTC)
+## 4. Current state (2026-12-21 ~11:05 UTC)
 
 ### Series we publish
 
@@ -227,7 +227,7 @@ closes and is not a durable replacement for the GitHub workflow.
 | `7.4` | `alpine:3.15` | v3.15 | `php7`, community | `7.4.33-r1` / `7.4.33-r1` | `7.4.33` | eol, 2022-11-28 |
 | `8.0` | `alpine:3.16` | v3.16 | `php8`, community | `8.0.30-r0` / `8.0.30-r0` | `8.0.30` | eol, 2023-11-26 |
 | `8.1` | `alpine:3.19` | v3.19 | `php81`, community | `8.1.34-r0` / `8.1.34-r0` | `8.1.34` | eol, 2025-12-31 |
-| `8.2` | `alpine:3.22` | v3.22 | `php82`, community | `8.2.35-r0` / `8.2.35-r0` | `8.2.37` | security, 2026-12-31 |
+| `8.2` | `alpine:edge` | edge | `php82`, **testing** (`ARG PHP_REPO`) | `8.2.36-r0` / `8.2.37-r0` | `8.2.37` | security, 2026-12-31 |
 | `8.3` | `alpine:3.25` | v3.25 | `php83`, community | `8.3.38-r0` / `8.3.38-r0` | `8.3.38` | security, 2027-12-31 |
 | `8.4` | `alpine:3.25` | v3.25 | `php84`, community | `8.4.29-r0` / `8.4.29-r0` | `8.4.29` | stable, security end 2028-12-31 |
 | `8.5` | `alpine:3.25` | v3.25 | `php85`, community | `8.5.14-r0` / `8.5.14-r0` | `8.5.14` | stable, security end 2029-12-31 |
@@ -249,11 +249,14 @@ Notes on the table:
   1.1.45-r0** and **arm64 `php86-8.6.0-r0` + pinned libxml2 2.13.9-r5 +
   libxslt 1.1.43-r4**. The README snapshot stays at `8.6.0`; run
   `50657852407` rebuilt the same 8.6 content.
-- `8.2` is behind upstream: Alpine v3.22 has not shipped `8.2.36`
-  (2026-11-19) or `8.2.37` (2026-12-17). The last v3.22 `php82` commit is
-  2026-10-22 (`security upgrade to 8.2.35`); `master/testing/php82` is
-  `8.2.37` on x86_64 and `8.2.36` on aarch64 (edge/testing). See *8.2
-  contingency* below.
+- `8.2` switched to `alpine:edge` + `edge/testing` on 2026-12-21 (PR #51)
+  because `v3.22/community` is still `8.2.35-r0` (last commit 2026-10-22).
+  `edge/testing` has x86_64 `8.2.37-r0` and aarch64 `8.2.36-r0` (stale
+  aarch64 edge index needing `so:libxml2.so.2`; same v3.25 libxml2/libxslt
+  fallback as 8.6). README snapshot is `8.2.36`. Keep monitoring
+  `v3.22/community`: README is newer than v3.22, so when v3.22 publishes
+  `8.2.37-r0` on both architectures the watcher flags drift and we switch
+  back to `alpine:3.22`.
 - `8.6` is on `alpine:edge`, `edge/testing`. `php86` differs between
   architectures: aarch64 is `8.6.0-r0` (built against `so:libxml2.so.2` +
   old libxslt) while x86_64 is `8.6.1-r0` (built against libxml2 2.15.4).
@@ -332,6 +335,15 @@ Notes on the table:
   match `README.md` (or manually).
 
 ### 8.2 contingency (2026-12-18)
+
+**Status 2026-12-21:** switch executed early: `8.2` now runs on `alpine:edge`
++ `edge/testing` (PR #51, commit `3634f1a`), because `v3.22/community` is
+still `8.2.35-r0`. Local arm64 dev/prod smoke tests passed with
+`php82-8.2.36-r0` + `libxml2-2.13.9-r5`/`libxslt-1.1.43-r4`; x86_64 resolves
+`php82-8.2.37-r0`. We still monitor `v3.22/community`; when it publishes
+`8.2.37-r0` on both architectures, switch 8.2 back to `alpine:3.22` and
+remove the edge/testing stopgap and fallback. Tracked in issue #52.
+Historical analysis below:
 
 `v3.22/community` `php82` has not moved since 2026-10-22 (`8.2.35-r0`):
 no `8.2.36` or `8.2.37` commit, no open aports MR/issue for `php82`, while
