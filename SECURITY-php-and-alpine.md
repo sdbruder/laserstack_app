@@ -218,7 +218,7 @@ re-dispatches per drift marker) and exits only after a dispatch and all five
 series match `README.md`, or when stopped manually; it dies when the notebook
 closes and is not a durable replacement for the GitHub workflow.
 
-## 4. Current state (2026-12-21 ~11:05 UTC)
+## 4. Current state (2026-12-21 ~11:18 UTC)
 
 ### Series we publish
 
@@ -328,6 +328,13 @@ Notes on the table:
   architectures for 8.3/8.4/8.5. The watcher opened drift issue #48 and
   dispatched a duplicate run `50658059241`; cancelled after PR #49 fixed the
   drift-marker regex. Issue #48 closed after README update.
+- `workflow_dispatch` run `50785569943` (2026-12-21 10:59–11:17 UTC, commit
+  `3634f1a`) finished green after moving 8.2 to `alpine:edge` +
+  `edge/testing`: dev `8.2.37`/`8.2` pushed 11:07 UTC, prod `8.2.37`/`8.2`
+  pushed 11:15 UTC. The run log confirms `php 8.2.37` on x86_64; local arm64
+  dev/prod builds verified `php82-8.2.36-r0` with pinned
+  `libxml2-2.13.9-r5`/`libxslt-1.1.43-r4`. Deadline issue #44 closed;
+  switch-back monitoring tracked in issue #52.
 - Remote monitoring is `.github/workflows/php-alpine-watch.yml` (see
   *Monitoring automation* above). A local 2-minute retry service is active
   during the 2026-12-17 release window because GitHub schedule runs are late;
