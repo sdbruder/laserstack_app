@@ -17,6 +17,7 @@ README_FILE="${README_FILE:-README.md}"
 CDN="https://dl-cdn.alpinelinux.org/alpine"
 TITLE_DRIFT="PHP Alpine package drift"
 TITLE_FALLBACK="Remove 8.6 libxml2/libxslt fallback"
+TITLE_SWITCH="PHP 8.2 ready to switch back to v3.22"
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 
@@ -154,8 +155,10 @@ do
   drift_marker="$drift_marker$series:$base->$va;"
 done
 
+switch_ready=0
 if [ -n "$v322_82_a" ] && [ "$(norm "$v322_82_a")" = "$(norm "$v322_82_x")" ]; then
   if [ "$(printf '%s\n%s\n' 8.2.37 "$(norm "$v322_82_a")" | sort -V | tail -n1)" = "$(norm "$v322_82_a")" ]; then
+    switch_ready=1
     log "SWITCH_BACK_8_2: v3.22/community php82 ${v322_82_a} on both architectures; ready to move 8.2 back from edge/testing"
   fi
 fi
@@ -238,4 +241,31 @@ Keep or simplify the \`prod/lib.sh\` package scan depending on whether \`8.6/Doc
   fi
 else
   log "8.6 fallback still needed: aarch64 php86=$php86_ver_a depends on so:libxml2.so.2 (x86_64 php86=$php86_ver_x)"
+fi
+
+# --- 8.2 switch-back readiness ------------------------------------------------
+
+existing_sw="$(issue_number "$TITLE_SWITCH")"
+if [ "$switch_ready" = 1 ]; then
+  if [ -n "$existing_sw" ]; then
+    log "switch-back ready already reported in issue #$existing_sw"
+  else
+    body="Alpine's \`v3.22/community\` now carries \`php82 ${v322_82_a}\` on both architectures (aarch64: \`${v322_82_a}\`, x86_64: \`${v322_82_x}\`).
+
+Move \`8.2\` back from the temporary \`alpine:edge\` + \`edge/testing\` stopgap to \`alpine:3.22\`:
+
+- \`8.2/Dockerfile\`: \`FROM alpine:3.22\`, drop \`ARG PHP_REPO\` / \`set -- --repository=...\` / appended repo line
+- \`renovate.json5\`: put 8.2 back in the 7.4-8.2 never-bump rule and out of the edge rule
+- \`prod/Dockerfile\`, \`prod/lib.sh\` comments; README/CHANGELOG/SECURITY-php-and-alpine.md
+- Rebuild 8.2 dev/prod on both architectures, verify \`php82-8.2.37-r0\`, close this issue and issue #52; update the X thread
+
+<!-- php82-v322: ${v322_82_a} -->"
+    gh issue create --repo "$REPO" --title "$TITLE_SWITCH" --body "$body"
+    log "opened switch-back issue"
+  fi
+else
+  if [ -n "$existing_sw" ]; then
+    gh issue close "$existing_sw" --repo "$REPO" --comment "v3.22/community php82 8.2.37 is not on both architectures yet."
+    log "closed switch-back issue #$existing_sw"
+  fi
 fi
