@@ -22,7 +22,7 @@ architectures.
 | `8.4`     | 3.25   | 8.4.29 | bug and security fixes            |
 | `8.5`     | 3.25   | 8.5.14 | current stable                    |
 | `8.6`     | edge   | 8.6.1  | released, not `latest`            |
-| `octane`  | 3.25 em 8.6; oficial em 8.2–8.5 | 8.2–8.6 | `laserstack/octane:8.2` … `:8.6`: oficial FrankenPHP em 8.2–8.5 (237–274 MB), binário estático em 8.6 (192 MB) |
+| `octane`  | 3.25 (8.6) / official (8.2–8.5) | 8.2–8.6 | `laserstack/octane:8.2` … `:8.6`: official FrankenPHP for 8.2–8.5 (237–274 MB), static binary for 8.6 (192 MB) |
 
 > **Security note (2026-12-21):** `8.2` builds from `alpine:edge` +
 > `edge/testing` because `v3.22/community` is still on PHP 8.2.35. Both
