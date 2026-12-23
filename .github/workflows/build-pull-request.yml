@@ -60,7 +60,7 @@ jobs:
             ./smoke.sh "laserstack/app:pr-$dir" "$dir"
           done
 
-      - name: build the octane image
+      - name: build the octane images
         env:
           FILES: ${{ steps.changed.outputs.files }}
         run: |
@@ -69,8 +69,12 @@ jobs:
             echo "octane did not change"
             exit 0
           fi
-          docker build --tag laserstack/octane:pr ./octane
-          ./octane/smoke.sh laserstack/octane:pr
+          docker build --tag laserstack/octane:pr-8.6 ./octane
+          ./octane/smoke.sh laserstack/octane:pr-8.6 8.6
+          for series in 8.2 8.3 8.4 8.5; do
+            docker build --build-arg "PHP_SERIES=$series" --tag "laserstack/octane:pr-$series" ./octane/php
+            ./octane/smoke.sh "laserstack/octane:pr-$series" "$series"
+          done
 
       - name: build the production images
         env:

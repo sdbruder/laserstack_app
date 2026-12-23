@@ -12,20 +12,30 @@ that goes stale the next morning.
 
 ## 2026-12-23
 
-### FrankenPHP moves to the separate laserstack/octane:8.6 image
+### FrankenPHP moves to separate laserstack/octane:8.2–8.6 images
 
 The static Linux `frankenphp` binary (1.14.2) no longer sits in
 `laserstack/app:8.6`: the standard image stays at its series size (about 341 MB)
 and its smoke test asserts that `frankenphp` is absent. Laravel Octane lives in
-the new `laserstack/octane:8.6` image built from `octane/Dockerfile`: Alpine
-plus bash, CA certificates, tzdata and the pinned static binary, which embeds
-PHP 8.6 and its extensions (`php` is a wrapper around `frankenphp php-cli`).
-`octane/smoke.sh` checks the binary, the embedded PHP 8.6 and the extensions,
-and `buildx.sh`, `build.sh` and the pull request workflow build, smoke-test and
-publish it (both architectures) next to the app images. `laserstack/octane:8.6`
-is pulled and run only by a stack whose projects ask for `OCTANE=frankenphp`.
+separate images `laserstack/octane:8.2` … `laserstack/octane:8.6`, one per PHP
+series. FrankenPHP requires PHP 8.2+, so there is no octane image below 8.2.
+Images 8.2 to 8.5 (`octane/php/Dockerfile`, `ARG PHP_SERIES`) start from the
+official `dunglas/frankenphp:<version>-php<series>-alpine` base (PHP ZTS,
+updated daily with PHP security releases); 8.6 (`octane/Dockerfile`) keeps the
+static FrankenPHP binary that embeds PHP 8.6 and all its extensions, because
+the official PHP 8.6 image drops PECL. All add bash, CA certificates and
+tzdata, and install the Laravel PHP extensions (pdo_mysql, pdo_pgsql, redis, memcached,
+intl, gd, zip, xsl, sodium, pcntl, mysqli, mbstring, sockets) with
+`install-php-extensions`, pinning `redis-6.4.0` (the 6.4 configure asks for a
+phpser header unless install-php-extensions passes `--enable-redis-phpser=no`,
+which it does only for >= 6.4.0). `php` is the real PHP CLI of the same series
+as FrankenPHP. `octane/smoke.sh <image> <series>` checks the binary, the PHP
+series, the extensions and the runner tools; `build.sh`, `buildx.sh` (both
+architectures per series, scope `octane82` … `octane86`) and the pull request
+workflow build, smoke-test and publish all five images next to the app images.
+A stack pulls and runs only the image of the series of its Octane projects.
 `ARG FRANKENPHP_VERSION` is now in `octane/Dockerfile`, still tracked by
-Renovate; `laserstack/app-prod:8.6` is unchanged.
+Renovate; `laserstack/app-prod` is unchanged.
 
 ## 2026-12-21
 
