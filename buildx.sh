@@ -178,6 +178,74 @@ for version in $versions; do
   docker image rm "$smoke" >/dev/null 2>&1 || true
 done
 
+# The separate Octane images: FrankenPHP with PHP 8.2 to 8.6, one image per
+# series. 8.6 uses the static binary of octane/Dockerfile; 8.2 to 8.5 build
+# from the official dunglas/frankenphp images in octane/php/Dockerfile. They do
+# not depend on the app images, so they build even if a series above failed; the
+# run still ends non-zero when anything failed.
+cd "$base_dir"
+for series in 8.2 8.3 8.4 8.5 8.6; do
+  series_id="$(printf '%s' "$series" | tr -d '.')"
+  echo "octane:$series ----------------------------"
+  octane_args=("--build-arg" "PHP_SERIES=$series")
+  octane_dir="$base_dir/octane/php"
+  if [ "$series" = "8.6" ]; then
+    octane_args=()
+    octane_dir="$base_dir/octane"
+  fi
+  octane_cache=""
+  if [ "$CACHE_ARGS" == "gha" ]; then
+    octane_cache="--cache-from type=gha,scope=octane$series_id --cache-to type=gha,mode=min,scope=octane$series_id"
+  fi
+  smoke="laserstack/octane:smoke"
+  octane_ok=1
+  # shellcheck disable=SC2086
+  if ! docker buildx build --load "${octane_args[@]}" --tag "$smoke" $octane_cache "$octane_dir"; then
+    if [ -n "$octane_cache" ]; then
+      echo "build octane $series with cache failed, retry without cache" >&2
+      octane_cache=""
+      docker buildx build --load "${octane_args[@]}" --tag "$smoke" "$octane_dir" || octane_ok=0
+    else
+      octane_ok=0
+    fi
+  fi
+  if [ "$octane_ok" = 0 ]; then
+    failed="$failed octane$series_id(build)"
+  elif ! "$base_dir/octane/smoke.sh" "$smoke" "$series"; then
+    failed="$failed octane$series_id(smoke)"
+    docker image rm "$smoke" >/dev/null 2>&1 || true
+  else
+    echo "octane:$series tools ----------------------------"
+    dump="$(docker run --rm --entrypoint cat "$smoke" /etc/laserstack/versions.txt)"
+    printf '%s\n' "$dump"
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+      {
+        printf '### laserstack/octane:%s\n\n' "$series"
+        printf '| tool | version |\n| ---- | ------- |\n'
+        printf '%s\n' "$dump" | awk 'NF==2 {printf "| %s | %s |\n", $1, $2}'
+        printf '\n'
+      } >> "$GITHUB_STEP_SUMMARY"
+    fi
+    octane_push_ok=1
+    # shellcheck disable=SC2086
+    if ! docker buildx build --push --platform linux/amd64,linux/arm64 \
+      "${octane_args[@]}" --tag "laserstack/octane:$series" $octane_cache "$octane_dir"; then
+      if [ -n "$octane_cache" ]; then
+        echo "push of octane $series with cache failed, retry without cache" >&2
+        octane_cache=""
+        docker buildx build --push --platform linux/amd64,linux/arm64 \
+          "${octane_args[@]}" --tag "laserstack/octane:$series" "$octane_dir" || octane_push_ok=0
+      else
+        octane_push_ok=0
+      fi
+    fi
+    if [ "$octane_push_ok" = 0 ]; then
+      failed="$failed octane$series_id(push)"
+    fi
+    docker image rm "$smoke" >/dev/null 2>&1 || true
+  fi
+done
+
 if [ -n "$failed" ]; then
   echo "buildx.sh: not published:$failed" >&2
   exit 1

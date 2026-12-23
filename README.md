@@ -22,6 +22,7 @@ architectures.
 | `8.4`     | 3.25   | 8.4.29 | bug and security fixes            |
 | `8.5`     | 3.25   | 8.5.14 | current stable                    |
 | `8.6`     | edge   | 8.6.1  | released, not `latest`            |
+| `octane`  | 3.25 em 8.6; oficial em 8.2–8.5 | 8.2–8.6 | `laserstack/octane:8.2` … `:8.6`: oficial FrankenPHP em 8.2–8.5 (237–274 MB), binário estático em 8.6 (192 MB) |
 
 > **Security note (2026-12-21):** `8.2` builds from `alpine:edge` +
 > `edge/testing` because `v3.22/community` is still on PHP 8.2.35. Both
@@ -85,6 +86,22 @@ yarn, nginx, git and supervisor. A tool that an image does not carry has no
 line, so the file of the production overlay is shorter than the file of the
 image it builds on. `packages.txt` is `apk info -v`, the whole apk inventory, at
 about 150 lines per image.
+
+The standard series images never carry `frankenphp`: Laravel Octane lives in the
+separate `laserstack/octane:8.2` … `laserstack/octane:8.6` images, one per PHP
+series, which a stack pulls and runs only when a project asks for Octane.
+FrankenPHP requires PHP 8.2+, so there is no octane image below 8.2. Images 8.2
+to 8.5 (`octane/php/Dockerfile`, `ARG PHP_SERIES`) start from the official
+`dunglas/frankenphp:<FRANKENPHP_VERSION>-php<series>-alpine` image (PHP ZTS,
+rebuilt daily with PHP security patches), add bash, CA certificates and tzdata,
+and install the PHP extensions Laravel needs with `install-php-extensions`
+(pinning `redis-6.4.0`: the 6.4 configure needs a phpser header unless
+`install-php-extensions` passes `--enable-redis-phpser=no`, which it only does
+for >= 6.4.0). The 8.6 image (`octane/Dockerfile`) keeps the static FrankenPHP
+binary that embeds PHP 8.6 and all its extensions, because the official PHP 8.6
+image drops PECL that `install-php-extensions` needs for memcached and redis.
+The app images stay the size of their series, and their smoke test asserts that
+`frankenphp` is absent.
 
 The table above is the policy: which Alpine release and which PHP series each
 directory takes. Its patch versions are a snapshot of the day the table was
@@ -222,6 +239,7 @@ the workflow behaves exactly like the scheduled run.
 | `runs-on: ubuntu-24.04` | Opens a pull request for a newer Ubuntu runner |
 | `renovate-version` of `renovate.yml` | Bumps the pinned Renovate version. The manager reads the input of the action and knows the tag of the image |
 | `ARG COMPOSER_VERSION` of every Dockerfile | Bumps the pinned composer, through the marker comment above the line. The version is a packagist release, and one version serves every series: composer 2.x needs PHP 7.2.5 or newer |
+| `ARG FRANKENPHP_VERSION` of `octane/Dockerfile` and `octane/php/Dockerfile` | Bumps FrankenPHP: the static 8.6 binary and the `dunglas/frankenphp` base of 8.2–8.5 (`ARG PHP_SERIES` chooses the series at build time) |
 | `FROM alpine:` of `8.3`, `8.4` and `8.5` | Proposes a newer stable Alpine, and waits for approval on the dependency dashboard |
 
 Renovate never moves the `FROM alpine:` line of the other directories. The rule

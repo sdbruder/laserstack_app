@@ -156,4 +156,10 @@ printf '%s\n' "$inventory" | grep -qx "phpunit $phpunit_version" \
 
 ok "composer $composer_version and phpunit $phpunit_version run, and the inventory agrees"
 
+# FrankenPHP (Laravel Octane) lives in the separate laserstack/octane image, never
+# in the standard PHP image: the app image stays as small as its series.
+docker exec "$name" sh -c 'command -v frankenphp >/dev/null' \
+  && fail "frankenphp is present in the $series app image; it belongs to laserstack/octane"
+ok "frankenphp is not in the app image"
+
 echo "smoke: $image is usable"
