@@ -10,6 +10,18 @@ introduced, a layer added or removed. Each entry carries the versions the images
 had at the moment of the entry, so the history keeps the numbers without a file
 that goes stale the next morning.
 
+## 2026-12-23
+
+### FrankenPHP in the 8.6 image
+
+The `8.6` image now carries the static Linux `frankenphp` binary (1.14.2) in
+`/usr/local/bin`. It embeds PHP 8.6 and its extensions and runs Laravel Octane
+in worker mode without a PECL build. The other series do not install it:
+laserstack serves Octane with FrankenPHP only on PHP 8.6. The layer adds about
+180 MB to `laserstack/app:8.6`; `laserstack/app-prod:8.6` is unchanged. The
+binary is pinned by `ARG FRANKENPHP_VERSION`, Renovate tracks the release, and
+the image smoke test checks it in `8.6` and its absence in every other series.
+
 ## 2026-12-21
 
 ### 8.2 moves to alpine:edge + edge/testing

@@ -81,10 +81,17 @@ docker run --rm --entrypoint cat laserstack/app:8.5 /etc/laserstack/packages.txt
 ```
 
 `versions.txt` carries one tool per line: php, composer, phpunit, node, npm,
-yarn, nginx, git and supervisor. A tool that an image does not carry has no
-line, so the file of the production overlay is shorter than the file of the
-image it builds on. `packages.txt` is `apk info -v`, the whole apk inventory, at
-about 150 lines per image.
+yarn, nginx, git, supervisor and — in `8.6` only — frankenphp. A tool that an
+image does not carry has no line, so the file of the production overlay is
+shorter than the file of the image it builds on. `packages.txt` is `apk info -v`,
+the whole apk inventory, at about 150 lines per image.
+
+The `8.6` image also carries the static Linux `frankenphp` binary in
+`/usr/local/bin`, pinned by `ARG FRANKENPHP_VERSION` (1.14.2). It embeds PHP 8.6
+and its extensions, so Laravel Octane runs without a PECL build. No other series
+installs it: laserstack enables Octane with FrankenPHP only on PHP 8.6. The
+other series stay smaller, and the image smoke test asserts that the binary is
+present in `8.6` and absent from every other series.
 
 The table above is the policy: which Alpine release and which PHP series each
 directory takes. Its patch versions are a snapshot of the day the table was
@@ -222,6 +229,7 @@ the workflow behaves exactly like the scheduled run.
 | `runs-on: ubuntu-24.04` | Opens a pull request for a newer Ubuntu runner |
 | `renovate-version` of `renovate.yml` | Bumps the pinned Renovate version. The manager reads the input of the action and knows the tag of the image |
 | `ARG COMPOSER_VERSION` of every Dockerfile | Bumps the pinned composer, through the marker comment above the line. The version is a packagist release, and one version serves every series: composer 2.x needs PHP 7.2.5 or newer |
+| `ARG FRANKENPHP_VERSION` of `8.6/Dockerfile` | Bumps the pinned FrankenPHP static binary, through the marker comment above the line. The binary embeds PHP 8.6, so it changes only with the `8.6` image |
 | `FROM alpine:` of `8.3`, `8.4` and `8.5` | Proposes a newer stable Alpine, and waits for approval on the dependency dashboard |
 
 Renovate never moves the `FROM alpine:` line of the other directories. The rule
