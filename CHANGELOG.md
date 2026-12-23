@@ -12,15 +12,20 @@ that goes stale the next morning.
 
 ## 2026-12-23
 
-### FrankenPHP in the 8.6 image
+### FrankenPHP moves to the separate laserstack/octane:8.6 image
 
-The `8.6` image now carries the static Linux `frankenphp` binary (1.14.2) in
-`/usr/local/bin`. It embeds PHP 8.6 and its extensions and runs Laravel Octane
-in worker mode without a PECL build. The other series do not install it:
-laserstack serves Octane with FrankenPHP only on PHP 8.6. The layer adds about
-180 MB to `laserstack/app:8.6`; `laserstack/app-prod:8.6` is unchanged. The
-binary is pinned by `ARG FRANKENPHP_VERSION`, Renovate tracks the release, and
-the image smoke test checks it in `8.6` and its absence in every other series.
+The static Linux `frankenphp` binary (1.14.2) no longer sits in
+`laserstack/app:8.6`: the standard image stays at its series size (about 341 MB)
+and its smoke test asserts that `frankenphp` is absent. Laravel Octane lives in
+the new `laserstack/octane:8.6` image built from `octane/Dockerfile`: Alpine
+plus bash, CA certificates, tzdata and the pinned static binary, which embeds
+PHP 8.6 and its extensions (`php` is a wrapper around `frankenphp php-cli`).
+`octane/smoke.sh` checks the binary, the embedded PHP 8.6 and the extensions,
+and `buildx.sh`, `build.sh` and the pull request workflow build, smoke-test and
+publish it (both architectures) next to the app images. `laserstack/octane:8.6`
+is pulled and run only by a stack whose projects ask for `OCTANE=frankenphp`.
+`ARG FRANKENPHP_VERSION` is now in `octane/Dockerfile`, still tracked by
+Renovate; `laserstack/app-prod:8.6` is unchanged.
 
 ## 2026-12-21
 

@@ -156,18 +156,10 @@ printf '%s\n' "$inventory" | grep -qx "phpunit $phpunit_version" \
 
 ok "composer $composer_version and phpunit $phpunit_version run, and the inventory agrees"
 
-# FrankenPHP ships in the 8.6 image only: Octane projects run on it there.
-if [ "$series" = "8.6" ]; then
-  frankenphp_out="$(docker exec "$name" frankenphp version 2>&1)" || fail "frankenphp does not run: $frankenphp_out"
-  frankenphp_version="$(printf '%s\n' "$inventory" | sed -n 's/^frankenphp //p' | head -n1)"
-  [ -n "$frankenphp_version" ] || fail "the inventory has no frankenphp line"
-  printf '%s\n' "$frankenphp_out" | grep -q "$frankenphp_version" \
-    || fail "frankenphp runs as '$frankenphp_out', but the inventory says: $frankenphp_version"
-  ok "frankenphp $frankenphp_version runs and the inventory agrees"
-else
-  docker exec "$name" sh -c 'command -v frankenphp >/dev/null' \
-    && fail "frankenphp is present in the $series image; only 8.6 carries it"
-  ok "frankenphp is absent from the $series image"
-fi
+# FrankenPHP (Laravel Octane) lives in the separate laserstack/octane image, never
+# in the standard PHP image: the app image stays as small as its series.
+docker exec "$name" sh -c 'command -v frankenphp >/dev/null' \
+  && fail "frankenphp is present in the $series app image; it belongs to laserstack/octane"
+ok "frankenphp is not in the app image"
 
 echo "smoke: $image is usable"

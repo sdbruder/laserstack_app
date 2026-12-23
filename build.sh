@@ -33,3 +33,10 @@ done
 
 docker push --all-tags laserstack/app
 
+# The separate Octane image (FrankenPHP + PHP 8.6). It is not a PHP series
+# directory; compose pulls it only when a project asks for OCTANE=frankenphp.
+cd "$base_dir/octane"
+echo "octane ----------------------------"
+docker build --tag laserstack/octane:8.6 .
+docker push laserstack/octane:8.6
+

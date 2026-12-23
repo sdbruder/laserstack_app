@@ -43,25 +43,6 @@ RUN \
   && /usr/local/bin/composer global require phpunit/phpunit \
   && ln -s /root/.composer/vendor/bin/phpunit /usr/local/bin/phpunit
 
-# FrankenPHP: the Caddy-based PHP application server that Laravel Octane runs
-# in worker mode. The static Linux binary embeds PHP 8.6, the series of this
-# image, so it brings its own PHP and extensions and is installed only here:
-# laserstack serves Octane projects only on PHP 8.6.
-# renovate: datasource=github-releases depName=php/frankenphp
-ARG FRANKENPHP_VERSION=1.14.2
-ARG TARGETARCH
-
-RUN set -eu; \
-  case "${TARGETARCH:-$(uname -m)}" in \
-    amd64 | x86_64) asset=frankenphp-linux-x86_64 ;; \
-    arm64 | aarch64) asset=frankenphp-linux-aarch64 ;; \
-    *) echo "frankenphp: unsupported architecture ${TARGETARCH:-$(uname -m)}" >&2; exit 1 ;; \
-  esac; \
-  curl -fsSL --output /usr/local/bin/frankenphp \
-    "https://github.com/php/frankenphp/releases/download/v${FRANKENPHP_VERSION}/${asset}" \
-  && chmod 0755 /usr/local/bin/frankenphp \
-  && /usr/local/bin/frankenphp version
-
 RUN \
   echo "source /etc/profile" > ~/.bashrc \
   && chmod a+x ~/.bashrc \
@@ -93,7 +74,6 @@ RUN mkdir -p /etc/laserstack \
        command -v nginx         >/dev/null && printf 'nginx %s\n'      "$(nginx -v 2>&1 | sed -n 's|.*nginx/||p')"; \
        command -v git           >/dev/null && printf 'git %s\n'        "$(git --version 2>/dev/null | awk '{print $3}')"; \
        command -v supervisord   >/dev/null && printf 'supervisor %s\n' "$(supervisord --version 2>/dev/null)"; \
-       command -v frankenphp    >/dev/null && printf 'frankenphp %s\n' "$FRANKENPHP_VERSION"; \
        true; \
      } > /etc/laserstack/versions.txt \
   && apk info -v | sort > /etc/laserstack/packages.txt

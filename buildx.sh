@@ -178,6 +178,63 @@ for version in $versions; do
   docker image rm "$smoke" >/dev/null 2>&1 || true
 done
 
+# The separate Octane image: FrankenPHP with its embedded PHP 8.6. It does not
+# depend on the app images (it is Alpine + the static binary), so it builds even
+# if a series above failed; the run still ends non-zero when anything failed.
+echo "octane ----------------------------"
+octane_cache=""
+if [ "$CACHE_ARGS" == "gha" ]; then
+  octane_cache="--cache-from type=gha,scope=octane --cache-to type=gha,mode=min,scope=octane"
+fi
+smoke="laserstack/octane:smoke"
+cd "$base_dir/octane"
+octane_ok=1
+# shellcheck disable=SC2086
+if ! docker buildx build --load --tag "$smoke" $octane_cache .; then
+  if [ -n "$octane_cache" ]; then
+    echo "build octane with cache failed, retry without cache" >&2
+    octane_cache=""
+    docker buildx build --load --tag "$smoke" . || octane_ok=0
+  else
+    octane_ok=0
+  fi
+fi
+if [ "$octane_ok" = 0 ]; then
+  failed="$failed octane(build)"
+elif ! "$base_dir/octane/smoke.sh" "$smoke"; then
+  failed="$failed octane(smoke)"
+  docker image rm "$smoke" >/dev/null 2>&1 || true
+else
+  echo "octane tools ----------------------------"
+  dump="$(docker run --rm --entrypoint cat "$smoke" /etc/laserstack/versions.txt)"
+  printf '%s\n' "$dump"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    {
+      printf '### laserstack/octane:8.6\n\n'
+      printf '| tool | version |\n| ---- | ------- |\n'
+      printf '%s\n' "$dump" | awk 'NF==2 {printf "| %s | %s |\n", $1, $2}'
+      printf '\n'
+    } >> "$GITHUB_STEP_SUMMARY"
+  fi
+  octane_push_ok=1
+  # shellcheck disable=SC2086
+  if ! docker buildx build --push --platform linux/amd64,linux/arm64 \
+    --tag laserstack/octane:8.6 $octane_cache .; then
+    if [ -n "$octane_cache" ]; then
+      echo "push of octane with cache failed, retry without cache" >&2
+      octane_cache=""
+      docker buildx build --push --platform linux/amd64,linux/arm64 \
+        --tag laserstack/octane:8.6 . || octane_push_ok=0
+    else
+      octane_push_ok=0
+    fi
+  fi
+  if [ "$octane_push_ok" = 0 ]; then
+    failed="$failed octane(push)"
+  fi
+  docker image rm "$smoke" >/dev/null 2>&1 || true
+fi
+
 if [ -n "$failed" ]; then
   echo "buildx.sh: not published:$failed" >&2
   exit 1
