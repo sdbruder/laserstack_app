@@ -17,7 +17,7 @@
 # configure otherwise asks for a phpser header no package provides.
 
 # renovate: datasource=github-releases depName=php/frankenphp
-ARG FRANKENPHP_VERSION=1.14.2
+ARG FRANKENPHP_VERSION=1.14.3
 ARG PHP_SERIES=8.5
 
 FROM dunglas/frankenphp:${FRANKENPHP_VERSION}-php${PHP_SERIES}-alpine

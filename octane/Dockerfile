@@ -11,7 +11,7 @@
 FROM alpine:3.25 AS fetch
 
 # renovate: datasource=github-releases depName=php/frankenphp
-ARG FRANKENPHP_VERSION=1.14.2
+ARG FRANKENPHP_VERSION=1.14.3
 ARG TARGETARCH
 
 RUN set -eu; \
