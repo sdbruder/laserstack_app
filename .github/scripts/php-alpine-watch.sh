@@ -13,8 +13,8 @@
 # 2. When edge/testing/aarch64 php86 no longer depends on so:libxml2.so.2, it
 #    opens "Remove 8.6 libxml2/libxslt fallback". Closes both issues once their
 #    conditions are gone.
-# 3. When v3.22/community carries php82 at the README version or newer on both
-#    architectures, it opens "PHP 8.2 ready to switch back to v3.22".
+# 3. While 8.2 uses edge/testing, open "PHP 8.2 ready to switch back to v3.22"
+#    when both architectures carry the README version or newer in v3.22/community.
 set -euo pipefail
 
 REPO="${GITHUB_REPOSITORY:-sdbruder/laserstack_app}"
@@ -106,8 +106,10 @@ php86_old_a=""
 # v3.22/community still lags, v3.22 again after the switch-back. Nothing names
 # a repository once 8.2 is back on v3.22.
 spec_82="8.2 v3.22 community php82"
+using_edge_82=0
 if grep -q '^ARG PHP_REPO=.*edge/testing' 8.2/Dockerfile 2>/dev/null; then
   spec_82="8.2 edge testing php82"
+  using_edge_82=1
 fi
 
 # series branch repo package
@@ -169,7 +171,7 @@ v322_82_x="$(index_version "$(index_file v3.22 community x86_64)" php82)"
 
 switch_ready=0
 base_82="$(readme_php 8.2)"
-if [ -n "$v322_82_a" ] && [ "$(norm "$v322_82_a")" = "$(norm "$v322_82_x")" ]; then
+if [ "$using_edge_82" = 1 ] && [ -n "$v322_82_a" ] && [ "$(norm "$v322_82_a")" = "$(norm "$v322_82_x")" ]; then
   if [ "$(printf '%s\n%s\n' "$base_82" "$(norm "$v322_82_a")" | sort -V | tail -n1)" = "$(norm "$v322_82_a")" ]; then
     switch_ready=1
     log "SWITCH_BACK_8_2: v3.22/community php82 ${v322_82_a} on both architectures; ready to move 8.2 back from edge/testing"
@@ -278,7 +280,11 @@ Move \`8.2\` back from the temporary \`alpine:edge\` + \`edge/testing\` stopgap 
   fi
 else
   if [ -n "$existing_sw" ]; then
-    gh issue close "$existing_sw" --repo "$REPO" --comment "v3.22/community php82 ${base_82} is not on both architectures yet."
+    reason="v3.22/community php82 ${base_82} is not on both architectures yet."
+    if [ "$using_edge_82" = 0 ]; then
+      reason="8.2/Dockerfile already uses v3.22/community."
+    fi
+    gh issue close "$existing_sw" --repo "$REPO" --comment "$reason"
     log "closed switch-back issue #$existing_sw"
   fi
 fi
